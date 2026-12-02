@@ -1,0 +1,163 @@
+package com.gumygam.arcabba.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.gumygam.arcabba.core.Progress
+import com.gumygam.arcabba.core.Progression
+import com.gumygam.arcabba.core.Puzzle
+import com.gumygam.arcabba.core.Rules
+import com.gumygam.arcabba.core.Session
+import com.gumygam.arcabba.core.WorldInfo
+import com.gumygam.arcabba.data.ProgressStore
+import com.gumygam.arcabba.data.PuzzleRepository
+import com.gumygam.arcabba.data.Settings
+import com.gumygam.arcabba.data.SettingsStore
+import com.gumygam.arcabba.feedback.Feedback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+data class WorldStatus(val info: WorldInfo, val position: Int, val solved: Int, val stars: Int, val unlocked: Boolean)
+
+data class SolveOutcome(val stars: Int, val newlyUnlockedWorld: WorldInfo?, val dailyStreak: Int?)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    val repo = PuzzleRepository(app)
+    private val progressStore = ProgressStore(app)
+    private val settingsStore = SettingsStore(app)
+    val feedback = Feedback()
+
+    private val _progress = MutableStateFlow(progressStore.load())
+    val progress: StateFlow<Progress> = _progress.asStateFlow()
+
+    private val _settings = MutableStateFlow(settingsStore.load())
+    val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    /** True once every world is parsed; screens wait for it instead of blocking the UI thread. */
+    private val _ready = MutableStateFlow(false)
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
+
+    init {
+        applyFeedback(_settings.value)
+        viewModelScope.launch(Dispatchers.Default) {
+            repo.worlds.forEach { repo.puzzles(it.id) }
+            _ready.value = true
+        }
+    }
+
+    fun today(): LocalDate = LocalDate.now()
+
+    fun worldStatuses(p: Progress = _progress.value): List<WorldStatus> {
+        var prevSolved = 0
+        return repo.worlds.mapIndexed { i, w ->
+            val ps = repo.puzzles(w.id)
+            val solved = ps.count { p.record(it.id).solved }
+            val stars = ps.sumOf { p.record(it.id).stars }
+            val st = WorldStatus(w, i, solved, stars, Progression.worldUnlocked(i, prevSolved))
+            prevSolved = solved
+            st
+        }
+    }
+
+    fun solvedFlags(worldId: String, p: Progress = _progress.value): List<Boolean> =
+        repo.puzzles(worldId).map { p.record(it.id).solved }
+
+    fun dailyPuzzle(date: LocalDate = today()): Puzzle {
+        val pool = repo.dailyPool()
+        return pool[Progression.dailyIndex(date, pool.size)]
+    }
+
+    fun dailyDone(p: Progress = _progress.value): Boolean = p.lastDailyEpochDay == today().toEpochDay()
+
+    /** First open, unsolved puzzle in the furthest unlocked world. */
+    fun continuePuzzle(p: Progress = _progress.value): Puzzle? {
+        for (w in worldStatuses(p).filter { it.unlocked }.reversed()) {
+            val flags = solvedFlags(w.info.id, p)
+            val i = flags.indices.firstOrNull { !flags[it] && Progression.unlocked(flags, it) }
+            if (i != null) return repo.puzzle(w.info.id, i)
+        }
+        return null
+    }
+
+    /** Persist a finished session and report what changed. */
+    fun finish(session: Session, isDaily: Boolean): SolveOutcome {
+        val before = _progress.value
+        val today = today()
+        val rec = before.record(session.puzzle.id)
+        var next = before
+        var stars = 0
+        var streak: Int? = null
+        if (session.allSolved) {
+            stars = Rules.stars(session.attempts, retriedAfterFail = rec.failedOnce && !rec.solved)
+            next = next.withSolved(session.puzzle.id, stars, today)
+            if (isDaily) { next = next.withDailySolved(today); streak = next.streak }
+        } else {
+            next = next.withFailed(session.puzzle.id)
+        }
+        val oldWorlds = worldStatuses(before)
+        val newWorlds = worldStatuses(next)
+        val unlocked = newWorlds.firstOrNull { nw -> nw.unlocked && oldWorlds.none { it.info.id == nw.info.id && it.unlocked } }
+        commit(next)
+        return SolveOutcome(stars, unlocked?.info, streak)
+    }
+
+    private fun commit(p: Progress) {
+        _progress.value = p
+        viewModelScope.launch(Dispatchers.IO) { runCatching { progressStore.save(p) } }
+    }
+
+    fun updateSettings(transform: (Settings) -> Settings) {
+        _settings.update(transform)
+        settingsStore.save(_settings.value)
+        applyFeedback(_settings.value)
+    }
+
+    private fun applyFeedback(s: Settings) {
+        feedback.soundOn = s.sound
+        feedback.hapticsOn = s.haptics
+    }
+
+    suspend fun exportTo(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                ?: error("could not open file")
+            out.use { it.write(_progress.value.toJson().encodeToByteArray()) }
+        }
+    }
+
+    /** Read and validate a progress file without applying it. */
+    suspend fun readImport(uri: Uri): Result<Progress> = withContext(Dispatchers.IO) {
+        runCatching {
+            val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                ?: error("could not open file")
+            // Bounded read: a progress file is tiny, refuse anything large (CWE-400).
+            val bytes = input.use { it.readNBytesCompat(MAX_IMPORT_BYTES + 1) }
+            require(bytes.size <= MAX_IMPORT_BYTES) { "file is too large to be ARC-Abba progress" }
+            val p = Progress.fromJson(bytes.decodeToString())
+            require(p.records.size <= 5_000) { "too many records" }
+            p
+        }
+    }
+
+    fun applyImport(p: Progress) = commit(p)
+
+    companion object { const val MAX_IMPORT_BYTES = 1_000_000 }
+}
+
+private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+    val buf = java.io.ByteArrayOutputStream()
+    val chunk = ByteArray(8192)
+    while (buf.size() < limit) {
+        val n = read(chunk, 0, minOf(chunk.size, limit - buf.size()))
+        if (n < 0) break
+        buf.write(chunk, 0, n)
+    }
+    return buf.toByteArray()
+}

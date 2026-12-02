@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+
+# Secrets must never be committed
+.secrets/
+*.jks
+*.keystore
+keystore.properties
+.env
+.cache/

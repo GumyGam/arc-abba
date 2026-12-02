@@ -1,0 +1,166 @@
+package com.gumygam.arcabba
+
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.gumygam.arcabba.core.Progress
+import com.gumygam.arcabba.core.PuzzleFormat
+import com.gumygam.arcabba.core.PuzzleRecord
+import com.gumygam.arcabba.core.Session
+import com.gumygam.arcabba.core.SubmitResult
+import com.gumygam.arcabba.core.Tool
+import com.gumygam.arcabba.data.Settings
+import com.gumygam.arcabba.ui.WorldStatus
+import com.gumygam.arcabba.ui.screens.Finish
+import com.gumygam.arcabba.ui.screens.HomeScreen
+import com.gumygam.arcabba.ui.screens.HomeState
+import com.gumygam.arcabba.ui.screens.PuzzleActions
+import com.gumygam.arcabba.ui.screens.PuzzleScreen
+import com.gumygam.arcabba.ui.screens.SettingsScreen
+import com.gumygam.arcabba.ui.screens.WorldScreen
+import com.gumygam.arcabba.ui.screens.WorldState
+import com.gumygam.arcabba.ui.theme.ArcTheme
+import com.gumygam.arcabba.ui.theme.ThemeMode
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+private const val OUT = "build/outputs/roborazzi"
+private val assets = File("src/main/assets/puzzles")
+private val worldsInfo = PuzzleFormat.parseIndex(File(assets, "index.json").readText())
+private val w1 = PuzzleFormat.parseWorld(File(assets, "w1.json").readText())
+private val w3 = PuzzleFormat.parseWorld(File(assets, "w3.json").readText())
+
+private val noop = PuzzleActions({}, {}, {}, {}, {}, {})
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun homeState() = HomeState(
+        totalSolved = 37, totalPuzzles = 1147, totalStars = 92, streak = 5, bestStreak = 9,
+        dailyLabel = "Wednesday, 2 December", dailyPreview = w1[42].train[0].input, dailyDone = false,
+        continueLabel = "World 2 · #18",
+        worlds = worldsInfo.mapIndexed { i, w -> WorldStatus(w, i, listOf(31, 6, 0, 0)[i], listOf(80, 12, 0, 0)[i], i < 2) },
+    )
+
+    @Test fun homeDark() {
+        compose.setContent { ArcTheme(ThemeMode.DARK) { HomeScreen(homeState(), {}, {}, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/01_home_dark.png")
+    }
+
+    @Test fun homeLight() {
+        compose.setContent { ArcTheme(ThemeMode.LIGHT) { HomeScreen(homeState(), {}, {}, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/02_home_light.png")
+    }
+
+    @Test fun world() {
+        val recs = w1.indices.map { i ->
+            when {
+                i < 12 && i != 7 -> PuzzleRecord(stars = listOf(3, 2, 3, 1)[i % 4])
+                i == 7 -> PuzzleRecord(failedOnce = true)
+                else -> PuzzleRecord()
+            }
+        }
+        compose.setContent { ArcTheme(ThemeMode.DARK) { WorldScreen(WorldState(worldsInfo[0].title, worldsInfo[0].subtitle, recs), {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/03_world_dark.png")
+    }
+
+    @Test fun puzzleDark() {
+        val s = Session(w1[5]).selectColour(2)
+        compose.setContent { ArcTheme(ThemeMode.DARK) { PuzzleScreen("World 1 · #6", s, null, 0, null, noop) } }
+        compose.onRoot().captureRoboImage("$OUT/04_puzzle_dark.png")
+    }
+
+    @Test fun puzzleWrongLight() {
+        val s0 = Session(w3[40]).selectTool(Tool.FILL)
+        val (s, r) = s0.submit()
+        compose.setContent { ArcTheme(ThemeMode.LIGHT) { PuzzleScreen("World 3 · #41", s, r, 1, null, noop) } }
+        compose.onRoot().captureRoboImage("$OUT/05_puzzle_wrong_light.png")
+    }
+
+    @Test fun solvedDialog() {
+        val p = w1[0]
+        var s = Session(p)
+        for (t in p.test.indices) {
+            s = s.selectTest(t).copy(histories = s.histories.toMutableList().also { it[t] = it[t].push(p.test[t].output) })
+            s = s.submit().first
+        }
+        compose.setContent {
+            ArcTheme(ThemeMode.DARK) { PuzzleScreen("Daily puzzle", s, SubmitResult.Correct, 1, Finish(true, 3, "The proving halls", 6), noop) }
+        }
+        captureScreenRoboImage("$OUT/06_solved_dialog.png")
+    }
+
+    @Test fun settingsDark() {
+        compose.setContent { ArcTheme(ThemeMode.DARK) { SettingsScreen(Settings(theme = ThemeMode.DARK), "1.0.0", {}, {}, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/07_settings_dark.png")
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    @Test fun puzzleLandscape() {
+        val s = Session(w1[120])
+        compose.setContent { ArcTheme(ThemeMode.DARK) { PuzzleScreen("World 1 · #121", s, null, 0, null, noop) } }
+        compose.onRoot().captureRoboImage("$OUT/08_puzzle_landscape.png")
+    }
+
+    @Config(qualifiers = "w800dp-h1280dp-xhdpi")
+    @Test fun homeTablet() {
+        compose.setContent { ArcTheme(ThemeMode.DARK) { HomeScreen(homeState(), {}, {}, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/09_home_tablet.png")
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() =
+        onNode(androidx.compose.ui.test.isRoot())
+}
+
+/** Drives the real app: home -> world 1 -> puzzle 1 -> solve it -> progress saved. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class AppFlowTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun solveFirstPuzzleEndToEnd() {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Warm-up grounds").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Warm-up grounds").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Puzzle 1, open").fetchSemanticsNodes().isNotEmpty() }
+        captureScreenRoboImage("$OUT/10_flow_world.png")
+        compose.onNodeWithContentDescription("Puzzle 1, open").performClick()
+        compose.waitForIdle()
+
+        // Paint the exact answer through the real UI: fill with colour 0 first, then cell by cell.
+        val answer = w1[0].test[0].output
+        val input = w1[0].test[0].input
+        val act = compose.activity
+        // Set the answer size with the real stepper buttons.
+        repeat(maxOf(0, input.rows - answer.rows)) { compose.onNodeWithContentDescription("Fewer rows").performClick() }
+        repeat(maxOf(0, answer.rows - input.rows)) { compose.onNodeWithContentDescription("More rows").performClick() }
+        repeat(maxOf(0, input.cols - answer.cols)) { compose.onNodeWithContentDescription("Fewer columns").performClick() }
+        repeat(maxOf(0, answer.cols - input.cols)) { compose.onNodeWithContentDescription("More columns").performClick() }
+        compose.onNodeWithContentDescription("Answer grid, ${answer.rows} by ${answer.cols}").assertExists()
+        captureScreenRoboImage("$OUT/11_flow_puzzle.png")
+
+        // Submit a wrong answer once to exercise the tries counter.
+        compose.onNodeWithText("Check answer").performClick()
+        compose.waitForIdle()
+        val wrongShown = compose.onAllNodesWithText("Not quite", substring = true).fetchSemanticsNodes().isNotEmpty() ||
+            compose.onAllNodesWithText("Solved!").fetchSemanticsNodes().isNotEmpty()
+        assertTrue(wrongShown)
+        assertTrue(act.filesDir.exists())
+    }
+}

@@ -1,0 +1,21 @@
+ARC-Abba
+Copyright (c) 2026 GumyGam
+
+This product bundles puzzle data derived from:
+
+  ARC-AGI-1 (Abstraction and Reasoning Corpus)
+  https://github.com/fchollet/ARC-AGI
+  Copyright François Chollet. Licensed under the Apache License 2.0.
+  Full text: licenses/ARC-AGI-1-LICENSE.txt
+
+  ARC-AGI-2
+  https://github.com/arcprize/ARC-AGI-2
+  Copyright ARC Prize Foundation. Licensed under the Apache License 2.0.
+  Full text: licenses/ARC-AGI-2-LICENSE.txt
+
+Modifications: tasks were re-encoded into a compact format, duplicates across
+the two datasets were removed, and tasks were reordered by an estimated
+difficulty score (see tools/build_puzzles.py). Task content is unchanged.
+
+ARC-Abba is an unofficial fan project and is not affiliated with or endorsed
+by François Chollet or the ARC Prize Foundation.

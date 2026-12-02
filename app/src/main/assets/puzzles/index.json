@@ -1,0 +1,29 @@
+{
+ "version": 1,
+ "worlds": [
+  {
+   "id": "w1",
+   "title": "ARC-1 Training",
+   "subtitle": "Warm-up grounds",
+   "count": 400
+  },
+  {
+   "id": "w2",
+   "title": "ARC-1 Evaluation",
+   "subtitle": "The proving halls",
+   "count": 399
+  },
+  {
+   "id": "w3",
+   "title": "ARC-2 Training",
+   "subtitle": "Deep patterns",
+   "count": 234
+  },
+  {
+   "id": "w4",
+   "title": "ARC-2 Evaluation",
+   "subtitle": "The summit",
+   "count": 114
+  }
+ ]
+}
