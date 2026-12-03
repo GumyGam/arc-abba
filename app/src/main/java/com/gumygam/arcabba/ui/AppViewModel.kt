@@ -148,6 +148,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyImport(p: Progress) = commit(p)
 
+    fun consoleRecords(gameId: String, p: Progress = _progress.value): List<com.gumygam.arcabba.core.ConsoleRecord?> =
+        (0 until 12).map { p.consoleRecord(gameId, it) }
+
+    /** Save a cleared console level; returns the stars earned this time. */
+    fun finishConsole(gameId: String, level: Int, moves: Int, par: Int): Int {
+        val stars = com.gumygam.arcabba.core.console.Scoring.stars(moves, par)
+        commit(_progress.value.withConsole(gameId, level, moves, stars))
+        return stars
+    }
+
     companion object { const val MAX_IMPORT_BYTES = 1_000_000 }
 }
 

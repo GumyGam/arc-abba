@@ -161,6 +161,59 @@ class ScreenshotTest {
         captureScreenRoboImage("$OUT/15_solved_hebrew.png")
     }
 
+    // ---------------- console
+    private fun play(game: com.gumygam.arcabba.core.console.ConsoleGame, level: Int, steps: List<com.gumygam.arcabba.core.console.Dir> = emptyList(),
+                     cleared: com.gumygam.arcabba.ui.console.ConsoleClear? = null): com.gumygam.arcabba.ui.console.PlayState {
+        var st = game.start(level)
+        var moves = 0
+        for (d in steps) st.apply(com.gumygam.arcabba.core.console.Action.Move(d))?.let { st = it.state; if (it.counted) moves++ }
+        return com.gumygam.arcabba.ui.console.PlayState(game.id, level, st.screen(), moves, game.levels[level].par, null, cleared)
+    }
+    private val noPlay = com.gumygam.arcabba.ui.console.PlayActions({}, {}, { _, _ -> }, {}, {}, {})
+    private val D = com.gumygam.arcabba.core.console.Dir.entries
+
+    @Test fun consoleHome() {
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.console.ConsoleHomeScreen(com.gumygam.arcabba.core.console.ConsoleGames,
+            { id -> List(12) { i -> if (id == "keys" && i < 3) com.gumygam.arcabba.core.ConsoleRecord(20, 3 - i) else null } }, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/20_console_home.png")
+    }
+
+    @Test fun consoleLevels() {
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.console.ConsoleLevelsScreen(com.gumygam.arcabba.core.console.Sorter,
+            List(12) { i -> if (i < 4) com.gumygam.arcabba.core.ConsoleRecord(10, listOf(3, 2, 3, 1)[i]) else null }, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/21_console_levels.png")
+    }
+
+    @Test fun consoleGames() {
+        val cases = listOf(
+            Triple(com.gumygam.arcabba.core.console.Keys, 3, listOf(D[1], D[3], D[3])),
+            Triple(com.gumygam.arcabba.core.console.Sorter, 6, listOf(D[3], D[1])),
+            Triple(com.gumygam.arcabba.core.console.Trail, 8, listOf(D[3], D[1], D[2], D[1])),
+            Triple(com.gumygam.arcabba.core.console.Twins, 4, listOf(D[3])),
+            Triple(com.gumygam.arcabba.core.console.Gridlock, 9, emptyList()),
+        )
+        val current = androidx.compose.runtime.mutableStateOf(play(cases[0].first, cases[0].second, cases[0].third))
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.console.ConsolePlayScreen(current.value, noPlay) } }
+        for ((game, lvl, steps) in cases) {
+            current.value = play(game, lvl, steps)
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("$OUT/22_console_${game.id}.png")
+        }
+    }
+
+    @Test fun consoleHebrewCleared() {
+        val st = play(com.gumygam.arcabba.core.console.Twins, 0, cleared = com.gumygam.arcabba.ui.console.ConsoleClear(2, 9, 7, true))
+        compose.setContent { Hebrew { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.console.ConsolePlayScreen(st, noPlay) } } }
+        captureScreenRoboImage("$OUT/23_console_hebrew_cleared.png")
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    @Test fun consoleLandscape() {
+        val st = play(com.gumygam.arcabba.core.console.Keys, 10)
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.console.ConsolePlayScreen(st, noPlay) } }
+        compose.onRoot().captureRoboImage("$OUT/24_console_landscape.png")
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() =
         onNode(androidx.compose.ui.test.isRoot())
 }
@@ -199,5 +252,34 @@ class AppFlowTest {
             compose.onAllNodesWithText("Solved!").fetchSemanticsNodes().isNotEmpty()
         assertTrue(wrongShown)
         assertTrue(act.filesDir.exists())
+    }
+}
+
+/** Real app: Home -> Console -> Keys -> level 1 -> D-pad press counts one move; progress for console starts empty. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class ConsoleFlowTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun openConsoleAndMove() {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Console").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Console").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Keys").fetchSemanticsNodes().isNotEmpty() }
+        captureScreenRoboImage("$OUT/25_flow_console.png")
+        compose.onNodeWithText("Keys").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Level 1, open").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Level 1, open").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("0 moves").assertExists()
+        // level 1 starts at the top-left of a maze: one of right/down is open
+        compose.onNodeWithContentDescription("Right").performClick()
+        compose.waitForIdle()
+        if (compose.onAllNodesWithText("1 move").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithContentDescription("Down").performClick()
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText("1 move").assertExists()
+        captureScreenRoboImage("$OUT/26_flow_console_play.png")
     }
 }

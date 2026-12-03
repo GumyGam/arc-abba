@@ -39,6 +39,26 @@ An Android puzzle game built from the ARC-AGI reasoning benchmark: 1,147 hand-ma
 
 Puzzle order within each world is an *estimated* difficulty (grid size, colours, shape change and edit density). ARC publishes no official per-task difficulty.
 
+## Console
+
+A second mode: **ARC-Abba Console**, five small turn-based grid games played on a handheld-style screen with a
+D-pad, an A button and a reset button (swipe and tap work too). There are no instructions: you work out each game's
+rules by playing. 12 levels per game, stars for solving in the fewest moves.
+
+| Game | Idea |
+|---|---|
+| Keys | Pick up keys, open the doors of the same colour, reach the exit. Keys are used up. |
+| Sorter | Push each block onto the pad of its colour, one block at a time. |
+| Trail | Every step paints the cell you enter; you cannot walk over wet paint. Draw the small picture. Pads change the brush colour. |
+| Twins | One character moves as you press, the other moves mirrored left-right. Get both home. |
+| Gridlock | Slide cars along their lanes (tap or A to choose a car) until the red car reaches the exit. |
+
+All five games, their rules, art and every level are **original to ARC-Abba**. Levels are generated with a fixed
+seed by `tools/console_levels.py` and checked by a breadth-first solver; `ConsoleLevelsTest` re-solves every level
+with the app's own rules and asserts its par. No code, levels, art or names were taken from ARC Prize's ARC-AGI-3
+games or from any commercial puzzle product; only common, generic game mechanics (grid movement, pushing,
+sliding blocks) are used.
+
 ## Privacy
 
 ARC-Abba has **no internet permission**. Progress is stored only on the phone and is excluded from cloud backup. Export and Import in Settings move it between devices as a JSON file.

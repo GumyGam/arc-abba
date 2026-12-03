@@ -110,6 +110,17 @@ class ProgressTest {
         assertThrows(Exception::class.java) { Progress.fromJson("not json") }
     }
 
+    @Test fun consoleRecordsKeepBestAndOldFilesImport() {
+        var p = Progress().withConsole("keys", 0, 20, 2).withConsole("keys", 0, 25, 3)
+        assertEquals(ConsoleRecord(20, 3), p.consoleRecord("keys", 0))
+        p = p.withConsole("keys", 0, 18, 1)
+        assertEquals(ConsoleRecord(18, 3), p.consoleRecord("keys", 0))
+        assertEquals(p, Progress.fromJson(p.toJson()))
+        assertTrue(Progress.fromJson("""{"version":1,"records":{}}""").console.isEmpty()) // v1.2 export still imports
+        assertThrows(Exception::class.java) { Progress.fromJson("""{"version":1,"console":{"keys:0":{"bestMoves":5,"stars":7}}}""") }
+        assertThrows(Exception::class.java) { Progress.fromJson("""{"version":1,"console":{"../x":{"bestMoves":5,"stars":1}}}""") }
+    }
+
     @Test fun dailyIsStableAndInRange() {
         val a = Progression.dailyIndex(d, 799)
         assertEquals(a, Progression.dailyIndex(d, 799))

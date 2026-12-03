@@ -13,6 +13,10 @@ data class PuzzleRecord(
     val solved get() = stars > 0
 }
 
+/** Console level result: fewest moves ever and best stars. */
+@Serializable
+data class ConsoleRecord(val bestMoves: Int, val stars: Int)
+
 @Serializable
 data class Progress(
     val version: Int = 1,
@@ -20,7 +24,19 @@ data class Progress(
     val streak: Int = 0,
     val bestStreak: Int = 0,
     val lastDailyEpochDay: Long? = null,
+    /** Console results keyed "<game>:<level index>". Absent in older files, which still import. */
+    val console: Map<String, ConsoleRecord> = emptyMap(),
 ) {
+    fun consoleRecord(game: String, level: Int): ConsoleRecord? = console["$game:$level"]
+
+    fun withConsole(game: String, level: Int, moves: Int, stars: Int): Progress {
+        val k = "$game:$level"
+        val old = console[k]
+        val rec = if (old == null) ConsoleRecord(moves, stars)
+        else ConsoleRecord(minOf(old.bestMoves, moves), maxOf(old.stars, stars))
+        return copy(console = console + (k to rec))
+    }
+
     fun record(id: String) = records[id] ?: PuzzleRecord()
 
     val totalSolved get() = records.values.count { it.solved }
@@ -60,6 +76,10 @@ data class Progress(
             require(p.version == 1) { "unsupported progress version ${p.version}" }
             require(p.records.values.all { it.stars in 0..3 }) { "invalid star count" }
             require(p.streak >= 0 && p.bestStreak >= 0) { "invalid streak" }
+            require(p.console.size <= 1_000) { "too many console records" }
+            require(p.console.all { (k, v) -> k.matches(Regex("[a-z]{1,16}:\\d{1,3}")) && v.stars in 1..3 && v.bestMoves in 1..100_000 }) {
+                "invalid console record"
+            }
             return p
         }
     }

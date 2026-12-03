@@ -1,5 +1,14 @@
 package com.gumygam.arcabba.ui
 
+import com.gumygam.arcabba.core.console.Action as ConsoleAction
+import com.gumygam.arcabba.core.console.ConsoleGame
+import com.gumygam.arcabba.core.console.ConsoleGames
+import com.gumygam.arcabba.ui.console.ConsoleClear
+import com.gumygam.arcabba.ui.console.ConsoleHomeScreen
+import com.gumygam.arcabba.ui.console.ConsoleLevelsScreen
+import com.gumygam.arcabba.ui.console.ConsolePlayScreen
+import com.gumygam.arcabba.ui.console.PlayActions
+import com.gumygam.arcabba.ui.console.PlayState
 import com.gumygam.arcabba.ui.i18n.LocalStrings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -66,12 +75,29 @@ fun AppNav(vm: AppViewModel) {
                     dailyDone = vm.dailyDone(progress),
                     continueLabel = cont?.let { p -> s.puzzleLabel(worlds.indexOfFirst { it.info.id == p.worldId } + 1, p.index + 1) },
                     worlds = worlds,
+                    consoleStars = progress.console.values.sumOf { it.stars },
+                    consoleMaxStars = ConsoleGames.size * 12 * 3,
                 ),
                 onDaily = { nav.play(daily, daily = true) },
                 onContinue = { cont?.let { nav.play(it) } },
                 onWorld = { nav.navigate("world/$it") },
                 onSettings = { nav.navigate("settings") },
+                onConsole = { nav.navigate("console") },
             )
+        }
+        composable("console") {
+            ConsoleHomeScreen(ConsoleGames, { vm.consoleRecords(it, progress) }, { nav.navigate("console/$it") }, { nav.popBackStack() })
+        }
+        composable("console/{game}", arguments = listOf(navArgument("game") { type = NavType.StringType })) { entry ->
+            val game = ConsoleGames.first { it.id == entry.arguments!!.getString("game") }
+            ConsoleLevelsScreen(game, vm.consoleRecords(game.id, progress), { nav.navigate("console/${game.id}/$it") }, { nav.popBackStack() })
+        }
+        composable(
+            "console/{game}/{level}",
+            arguments = listOf(navArgument("game") { type = NavType.StringType }, navArgument("level") { type = NavType.IntType }),
+        ) { entry ->
+            val game = ConsoleGames.first { it.id == entry.arguments!!.getString("game") }
+            ConsolePlayRoute(vm, nav, game, entry.arguments!!.getInt("level"))
         }
         composable("world/{wid}", arguments = listOf(navArgument("wid") { type = NavType.StringType })) { entry ->
             val wid = entry.arguments!!.getString("wid")!!
@@ -211,4 +237,41 @@ private fun SettingsRoute(vm: AppViewModel, nav: NavHostController) {
             dismissButton = { TextButton(onClick = { pendingImport = null }) { Text(s.keepCurrent) } },
         )
     }
+}
+
+@Composable
+private fun ConsolePlayRoute(vm: AppViewModel, nav: NavHostController, game: ConsoleGame, level: Int) {
+    val view = LocalView.current
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    var round by remember { mutableIntStateOf(0) }
+    var state by remember(game.id, level, round) { mutableStateOf(game.start(level)) }
+    var moves by remember(game.id, level, round) { mutableIntStateOf(0) }
+    var cleared by remember(game.id, level, round) { mutableStateOf<ConsoleClear?>(null) }
+    val par = game.levels[level].par
+
+    fun act(a: ConsoleAction) {
+        if (cleared != null) return
+        val step = state.apply(a) ?: return
+        state = step.state
+        if (step.counted) moves++
+        if (state.won) {
+            val stars = vm.finishConsole(game.id, level, moves, par)
+            cleared = ConsoleClear(stars, moves, par, hasNext = level + 1 < game.levels.size)
+            vm.feedback.play(Cue.SOLVED, view)
+        } else {
+            vm.feedback.play(if (step.counted) Cue.PAINT else Cue.TAP, view)
+        }
+    }
+
+    ConsolePlayScreen(
+        PlayState(game.id, level, state.screen(), moves, par, progress.consoleRecord(game.id, level)?.bestMoves, cleared),
+        PlayActions(
+            onDir = { act(ConsoleAction.Move(it)) },
+            onA = { act(ConsoleAction.A) },
+            onTap = { r, c -> act(ConsoleAction.Tap(r, c)) },
+            onRestart = { round++ },
+            onNext = { nav.popBackStack(); nav.navigate("console/${game.id}/${level + 1}") },
+            onBack = { nav.popBackStack() },
+        ),
+    )
 }

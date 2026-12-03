@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
@@ -62,6 +63,8 @@ data class HomeState(
     val dailyDone: Boolean,
     val continueLabel: String?,
     val worlds: List<WorldStatus>,
+    val consoleStars: Int = 0,
+    val consoleMaxStars: Int = 180,
 )
 
 @Composable
@@ -71,6 +74,7 @@ fun HomeScreen(
     onContinue: () -> Unit,
     onWorld: (String) -> Unit,
     onSettings: () -> Unit,
+    onConsole: () -> Unit = {},
 ) {
     val s = LocalStrings.current
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -94,6 +98,7 @@ fun HomeScreen(
                 Text(s.continueTo(state.continueLabel), style = MaterialTheme.typography.labelLarge)
             }
         }
+        item { ConsoleCard(state, onConsole) }
         item {
             Text(
                 s.worlds,
@@ -236,6 +241,33 @@ private fun WorldCard(w: WorldStatus, previousTitle: String?, onWorld: (String) 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConsoleCard(state: HomeState, onConsole: () -> Unit) {
+    val s = LocalStrings.current
+    Card(
+        modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onConsole),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(ArcPalette[2]), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.SportsEsports, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp))
+            }
+            Spacer(Modifier.size(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.console, style = MaterialTheme.typography.titleLarge)
+                Text(s.consoleTagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.size(8.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Outlined.Star, null, tint = LocalArcExtras.current.star, modifier = Modifier.size(18.dp))
+                Text("${state.consoleStars}/${state.consoleMaxStars}", style = MaterialTheme.typography.labelMedium)
             }
         }
     }

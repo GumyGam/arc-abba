@@ -121,6 +121,31 @@ abstract class Strings {
     abstract val replaceConfirm: String
     abstract val keepCurrent: String
     abstract val imported: String
+
+    // console
+    abstract val console: String
+    abstract val consoleTagline: String
+    abstract fun gameName(id: String): String
+    abstract fun level(n: Int): String
+    abstract fun starsCount(have: Int, max: Int): String
+    abstract fun moves(n: Int): String
+    abstract fun par(n: Int): String
+    abstract fun best(n: Int): String
+    abstract val restart: String
+    abstract val levelCleared: String
+    abstract fun clearedIn(moves: Int, par: Int): String
+    abstract val nextLevel: String
+    abstract val playAgain: String
+    abstract val backToGames: String
+    abstract val allCleared: String
+    abstract val up: String
+    abstract val down: String
+    abstract val left: String
+    abstract val right: String
+    abstract val buttonA: String
+    abstract val keysHeld: String
+    abstract val targetPicture: String
+    abstract val consoleScreen: String
 }
 
 object En : Strings() {
@@ -231,6 +256,33 @@ object En : Strings() {
     override val replaceConfirm = "Replace progress"
     override val keepCurrent = "Keep current"
     override val imported = "Progress imported"
+
+    override val console = "Console"
+    override val consoleTagline = "5 games, no instructions. Work out the rules by playing."
+    override fun gameName(id: String) = when (id) {
+        "keys" -> "Keys"; "sorter" -> "Sorter"; "trail" -> "Trail"; "twins" -> "Twins"; "gridlock" -> "Gridlock"
+        else -> id
+    }
+    override fun level(n: Int) = "Level $n"
+    override fun starsCount(have: Int, max: Int) = "$have/$max stars"
+    override fun moves(n: Int) = "$n ${if (n == 1) "move" else "moves"}"
+    override fun par(n: Int) = "3 stars: $n"
+    override fun best(n: Int) = "best $n"
+    override val restart = "Restart level"
+    override val levelCleared = "Level cleared!"
+    override fun clearedIn(moves: Int, par: Int) = "${moves(moves)} (3 stars at $par)"
+    override val nextLevel = "Next level"
+    override val playAgain = "Play again"
+    override val backToGames = "Back to games"
+    override val allCleared = "All 12 levels cleared!"
+    override val up = "Up"
+    override val down = "Down"
+    override val left = "Left"
+    override val right = "Right"
+    override val buttonA = "A button"
+    override val keysHeld = "Keys held"
+    override val targetPicture = "Target picture"
+    override val consoleScreen = "Game screen"
 }
 
 object He : Strings() {
@@ -357,6 +409,33 @@ object He : Strings() {
     override val replaceConfirm = "החלפת ההתקדמות"
     override val keepCurrent = "השארת הנוכחית"
     override val imported = "ההתקדמות יובאה"
+
+    override val console = "קונסולה"
+    override val consoleTagline = "5 משחקים, בלי הוראות. מגלים את החוקים תוך כדי משחק."
+    override fun gameName(id: String) = when (id) {
+        "keys" -> "מפתחות"; "sorter" -> "מיון"; "trail" -> "שביל"; "twins" -> "תאומים"; "gridlock" -> "פקק"
+        else -> id
+    }
+    override fun level(n: Int) = "שלב $n"
+    override fun starsCount(have: Int, max: Int) = "$have/$max כוכבים"
+    override fun moves(n: Int) = if (n == 1) "מהלך אחד" else "$n מהלכים"
+    override fun par(n: Int) = "3 כוכבים: $n"
+    override fun best(n: Int) = "שיא $n"
+    override val restart = "התחלת השלב מחדש"
+    override val levelCleared = "השלב הושלם!"
+    override fun clearedIn(moves: Int, par: Int) = "${moves(moves)} (3 כוכבים ב-$par)"
+    override val nextLevel = "לשלב הבא"
+    override val playAgain = "משחק חוזר"
+    override val backToGames = "חזרה למשחקים"
+    override val allCleared = "כל 12 השלבים הושלמו!"
+    override val up = "למעלה"
+    override val down = "למטה"
+    override val left = "שמאלה"
+    override val right = "ימינה"
+    override val buttonA = "כפתור A"
+    override val keysHeld = "מפתחות שנאספו"
+    override val targetPicture = "התמונה הנדרשת"
+    override val consoleScreen = "מסך המשחק"
 }
 
 /** SYSTEM follows the phone: Hebrew if the device language is Hebrew (reported as "iw" or "he"), else English. */
