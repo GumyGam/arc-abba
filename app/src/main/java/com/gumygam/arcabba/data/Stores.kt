@@ -54,6 +54,8 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val sound: Boolean = true,
     val haptics: Boolean = true,
+    /** Answer grid starts at the expected output size (an assist; off = official ARC rules). */
+    val answerSized: Boolean = false,
 )
 
 class SettingsStore(context: Context) {
@@ -63,11 +65,13 @@ class SettingsStore(context: Context) {
         theme = runCatching { ThemeMode.valueOf(prefs.getString("theme", "SYSTEM")!!) }.getOrDefault(ThemeMode.SYSTEM),
         sound = prefs.getBoolean("sound", true),
         haptics = prefs.getBoolean("haptics", true),
+        answerSized = prefs.getBoolean("answer_sized", false),
     )
 
     fun save(s: Settings) = prefs.edit()
         .putString("theme", s.theme.name)
         .putBoolean("sound", s.sound)
         .putBoolean("haptics", s.haptics)
+        .putBoolean("answer_sized", s.answerSized)
         .apply()
 }

@@ -96,4 +96,19 @@ data class Session(
         else testIndex
         return s.copy(testIndex = nextTest) to result
     }
+
+    companion object {
+        /**
+         * New session. Official ARC rules: the answer starts as a copy of the test input and the player sets the
+         * size. With [sizedToAnswer] (Settings) it starts at the expected output size: the input itself when the
+         * sizes already match, otherwise a blank grid of the answer's rows x columns.
+         */
+        fun start(puzzle: Puzzle, sizedToAnswer: Boolean): Session =
+            Session(puzzle, histories = puzzle.test.map { History(startGrid(it, sizedToAnswer)) })
+
+        fun startGrid(test: Example, sizedToAnswer: Boolean): Grid {
+            val sameSize = test.input.rows == test.output.rows && test.input.cols == test.output.cols
+            return if (!sizedToAnswer || sameSize) test.input else Grid.blank(test.output.rows, test.output.cols)
+        }
+    }
 }

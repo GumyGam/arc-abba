@@ -103,7 +103,9 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
     val view = LocalView.current
     val worldPos = vm.repo.worlds.indexOfFirst { it.id == puzzle.worldId } + 1
     var round by remember { mutableIntStateOf(0) }
-    var session by remember(puzzle.id, round) { mutableStateOf(Session(puzzle)) }
+    // Read once per puzzle: toggling the setting mid-puzzle never wipes work in progress.
+    val sizedToAnswer = remember(puzzle.id, round) { vm.settings.value.answerSized }
+    var session by remember(puzzle.id, round) { mutableStateOf(Session.start(puzzle, sizedToAnswer)) }
     var lastResult by remember(puzzle.id, round) { mutableStateOf<SubmitResult?>(null) }
     var tick by remember(puzzle.id, round) { mutableIntStateOf(0) }
     var finish by remember(puzzle.id, round) { mutableStateOf<Finish?>(null) }

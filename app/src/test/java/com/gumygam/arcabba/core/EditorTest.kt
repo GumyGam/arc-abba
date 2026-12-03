@@ -19,6 +19,20 @@ class EditorTest {
         assertEquals("00|00", Session(puzzle).grid.encode())
     }
 
+    @Test fun sizedStartUsesAnswerSize() {
+        val p = puzzle.copy(test = listOf(
+            Example(Grid.decode("00|00"), Grid.decode("111|111|111")), // size changes
+            Example(Grid.decode("12"), Grid.decode("34")),             // same size
+        ))
+        val official = Session.start(p, sizedToAnswer = false)
+        assertEquals("00|00", official.grid.encode())
+        val sized = Session.start(p, sizedToAnswer = true)
+        assertEquals("000|000|000", sized.grid.encode())
+        assertFalse(sized.history.canUndo)
+        assertEquals("12", sized.selectTest(1).grid.encode()) // keeps the input when sizes already match
+        assertEquals(sized.attempts, official.attempts)
+    }
+
     @Test fun strokeIsOneUndoStep() {
         var s = Session(puzzle).selectColour(1).touch(0, 0).drag(0, 1).drag(1, 1).endStroke()
         assertEquals("11|01", s.grid.encode())

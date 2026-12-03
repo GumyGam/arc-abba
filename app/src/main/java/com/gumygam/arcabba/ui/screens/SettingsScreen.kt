@@ -27,6 +27,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -78,6 +79,17 @@ fun SettingsScreen(
                 SwitchRow("Sound effects", settings.sound) { v -> onChange { it.copy(sound = v) } }
                 SwitchRow("Haptics", settings.haptics) { v -> onChange { it.copy(haptics = v) } }
                 HorizontalDivider()
+                Section("Puzzles")
+                SwitchRow("Start the answer at the correct size", settings.answerSized) { v ->
+                    onChange { it.copy(answerSized = v) }
+                }
+                Text(
+                    "The answer grid starts with the right number of rows and columns, so you only paint the cells. " +
+                        "Official ARC rules leave the size to you, so this makes puzzles easier. Applies to the next puzzle you open.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider()
                 Section("Progress")
                 Text(
                     "Progress is stored only on this phone. Export it to a file to keep a backup or move it to another device.",
@@ -124,6 +136,14 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+            ),
+        )
     }
 }

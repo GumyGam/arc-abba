@@ -32,6 +32,7 @@ An Android puzzle game built from the ARC-AGI reasoning benchmark: 1,147 hand-ma
 
 - **Skips.** Puzzles open in order, and you can leave up to 3 unsolved behind you.
 - **Daily puzzle and streaks.** A new daily puzzle from worlds 1 and 2 each day. Solve it on consecutive days to build your streak.
+- **Easier sizing (optional).** Settings → Puzzles → *Start the answer at the correct size* starts the answer grid at the expected rows × columns, so you only paint the cells. Off by default (official rules: you set the size).
 - **Tools.** Pencil (tap or drag), fill, colour picker, copy test input, clear, resize, undo and redo, and pinch-to-zoom with two fingers.
 - **Themes.** Dark (default), light, or follow the system.
 
