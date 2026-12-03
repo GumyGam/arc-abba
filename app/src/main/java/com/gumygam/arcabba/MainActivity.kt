@@ -9,13 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gumygam.arcabba.ui.AppNav
 import com.gumygam.arcabba.ui.AppViewModel
+import com.gumygam.arcabba.ui.i18n.LocalStrings
+import com.gumygam.arcabba.ui.i18n.stringsFor
 import com.gumygam.arcabba.ui.theme.ArcTheme
 
 class MainActivity : ComponentActivity() {
@@ -26,10 +30,13 @@ class MainActivity : ComponentActivity() {
             val vm: AppViewModel = viewModel()
             val settings by vm.settings.collectAsStateWithLifecycle()
             val ready by vm.ready.collectAsStateWithLifecycle()
-            ArcTheme(settings.theme) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    if (ready) AppNav(vm)
-                    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            val strings = stringsFor(settings.language)
+            CompositionLocalProvider(LocalStrings provides strings, LocalLayoutDirection provides strings.direction) {
+                ArcTheme(settings.theme) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        if (ready) AppNav(vm)
+                        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    }
                 }
             }
         }

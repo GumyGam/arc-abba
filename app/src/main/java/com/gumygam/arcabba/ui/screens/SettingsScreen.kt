@@ -1,5 +1,7 @@
 package com.gumygam.arcabba.ui.screens
 
+import com.gumygam.arcabba.ui.i18n.AppLanguage
+import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,11 +51,12 @@ fun SettingsScreen(
     onExport: () -> Unit,
     onImport: () -> Unit,
 ) {
+    val st = LocalStrings.current
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text(st.settings) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, st.back) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -63,9 +66,22 @@ fun SettingsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Section("Theme")
+                Section(st.language)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    val modes = listOf(ThemeMode.SYSTEM to "System", ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light")
+                    // Language names stay in their own language so they are recognisable from either UI.
+                    val langs = listOf(AppLanguage.SYSTEM to st.languageSystem, AppLanguage.EN to "English", AppLanguage.HE to "עברית")
+                    langs.forEachIndexed { i, (l, label) ->
+                        SegmentedButton(
+                            selected = settings.language == l,
+                            onClick = { onChange { it.copy(language = l) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, langs.size),
+                        ) { Text(label) }
+                    }
+                }
+                HorizontalDivider()
+                Section(st.theme)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    val modes = listOf(ThemeMode.SYSTEM to st.themeSystem, ThemeMode.DARK to st.themeDark, ThemeMode.LIGHT to st.themeLight)
                     modes.forEachIndexed { i, (m, label) ->
                         SegmentedButton(
                             selected = settings.theme == m,
@@ -75,46 +91,42 @@ fun SettingsScreen(
                     }
                 }
                 HorizontalDivider()
-                Section("Feel")
-                SwitchRow("Sound effects", settings.sound) { v -> onChange { it.copy(sound = v) } }
-                SwitchRow("Haptics", settings.haptics) { v -> onChange { it.copy(haptics = v) } }
+                Section(st.feel)
+                SwitchRow(st.sound, settings.sound) { v -> onChange { it.copy(sound = v) } }
+                SwitchRow(st.haptics, settings.haptics) { v -> onChange { it.copy(haptics = v) } }
                 HorizontalDivider()
-                Section("Puzzles")
-                SwitchRow("Start the answer at the correct size", settings.answerSized) { v ->
+                Section(st.puzzles)
+                SwitchRow(st.answerSized, settings.answerSized) { v ->
                     onChange { it.copy(answerSized = v) }
                 }
                 Text(
-                    "The answer grid starts with the right number of rows and columns, so you only paint the cells. " +
-                        "Official ARC rules leave the size to you, so this makes puzzles easier. Applies to the next puzzle you open.",
+                    st.answerSizedHelp,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 HorizontalDivider()
-                Section("Progress")
+                Section(st.progress)
                 Text(
-                    "Progress is stored only on this phone. Export it to a file to keep a backup or move it to another device.",
+                    st.progressHelp,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.FileUpload, null); Text("  Export progress")
+                    Icon(Icons.Outlined.FileUpload, null); Text("  " + st.exportProgress)
                 }
                 OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.FileDownload, null); Text("  Import progress")
+                    Icon(Icons.Outlined.FileDownload, null); Text("  " + st.importProgress)
                 }
                 HorizontalDivider()
-                Section("About")
+                Section(st.about)
                 Text("ARC-Abba $version", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Puzzles come from the Abstraction and Reasoning Corpus: ARC-AGI-1 by François Chollet and " +
-                        "ARC-AGI-2 by the ARC Prize Foundation, both under the Apache License 2.0. " +
-                        "ARC-Abba is an unofficial fan project and is not affiliated with or endorsed by ARC Prize.",
+                    st.credits,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Order within each world is an estimated difficulty, not an official ranking. " +
-                        "The app works fully offline and collects no data.",
+                    st.orderNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -126,7 +138,7 @@ fun SettingsScreen(
 
 @Composable
 private fun Section(title: String) {
-    Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    Text(title.uppercase(LocalStrings.current.locale), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable

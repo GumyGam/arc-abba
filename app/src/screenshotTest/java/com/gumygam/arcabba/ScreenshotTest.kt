@@ -76,7 +76,7 @@ class ScreenshotTest {
                 else -> PuzzleRecord()
             }
         }
-        compose.setContent { ArcTheme(ThemeMode.DARK) { WorldScreen(WorldState(worldsInfo[0].title, worldsInfo[0].subtitle, recs), {}, {}) } }
+        compose.setContent { ArcTheme(ThemeMode.DARK) { WorldScreen(WorldState(worldsInfo[0].id, worldsInfo[0].title, worldsInfo[0].subtitle, recs), {}, {}) } }
         compose.onRoot().captureRoboImage("$OUT/03_world_dark.png")
     }
 
@@ -122,6 +122,43 @@ class ScreenshotTest {
     @Test fun homeTablet() {
         compose.setContent { ArcTheme(ThemeMode.DARK) { HomeScreen(homeState(), {}, {}, {}, {}) } }
         compose.onRoot().captureRoboImage("$OUT/09_home_tablet.png")
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Hebrew(content: @androidx.compose.runtime.Composable () -> Unit) =
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.gumygam.arcabba.ui.i18n.LocalStrings provides com.gumygam.arcabba.ui.i18n.He,
+            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+        ) { content() }
+
+    private fun homeStateHe() = homeState().copy(dailyLabel = com.gumygam.arcabba.ui.i18n.He.dailyDate(java.time.LocalDate.of(2026, 12, 3)),
+        continueLabel = com.gumygam.arcabba.ui.i18n.He.puzzleLabel(2, 18))
+
+    @Test fun homeHebrew() {
+        compose.setContent { Hebrew { ArcTheme(ThemeMode.DARK) { HomeScreen(homeStateHe(), {}, {}, {}, {}) } } }
+        compose.onRoot().captureRoboImage("$OUT/12_home_hebrew.png")
+    }
+
+    @Test fun puzzleHebrewWrong() {
+        val (s, r) = Session(w1[5]).submit()
+        compose.setContent { Hebrew { ArcTheme(ThemeMode.DARK) { PuzzleScreen("עולם 1 · חידה 6", s, r, 1, null, noop) } } }
+        compose.onRoot().captureRoboImage("$OUT/13_puzzle_hebrew.png")
+    }
+
+    @Test fun settingsHebrew() {
+        compose.setContent { Hebrew { ArcTheme(ThemeMode.LIGHT) { SettingsScreen(Settings(theme = ThemeMode.LIGHT, language = com.gumygam.arcabba.ui.i18n.AppLanguage.HE), "1.2.0", {}, {}, {}, {}) } } }
+        compose.onRoot().captureRoboImage("$OUT/14_settings_hebrew.png")
+    }
+
+    @Test fun solvedHebrew() {
+        val p = w1[0]
+        var s = Session(p)
+        for (t in p.test.indices) {
+            s = s.selectTest(t).copy(histories = s.histories.toMutableList().also { it[t] = it[t].push(p.test[t].output) })
+            s = s.submit().first
+        }
+        compose.setContent { Hebrew { ArcTheme(ThemeMode.DARK) { PuzzleScreen("החידה היומית", s, SubmitResult.Correct, 1, Finish(true, 3, "אולמות המבחן", 6), noop) } } }
+        captureScreenRoboImage("$OUT/15_solved_hebrew.png")
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() =

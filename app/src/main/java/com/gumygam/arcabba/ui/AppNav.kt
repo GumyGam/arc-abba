@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui
 
+import com.gumygam.arcabba.ui.i18n.LocalStrings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,8 +38,6 @@ import com.gumygam.arcabba.ui.screens.SettingsScreen
 import com.gumygam.arcabba.ui.screens.WorldScreen
 import com.gumygam.arcabba.ui.screens.WorldState
 import kotlinx.coroutines.launch
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private fun NavHostController.play(p: Puzzle, daily: Boolean = false) =
     navigate("play/${p.worldId}/${p.index}?daily=$daily")
@@ -50,6 +49,7 @@ fun AppNav(vm: AppViewModel) {
 
     NavHost(nav, startDestination = "home") {
         composable("home") {
+            val s = LocalStrings.current
             val today = vm.today()
             val daily = vm.dailyPuzzle(today)
             val cont = vm.continuePuzzle(progress)
@@ -61,10 +61,10 @@ fun AppNav(vm: AppViewModel) {
                     totalStars = progress.totalStars,
                     streak = progress.liveStreak(today),
                     bestStreak = progress.bestStreak,
-                    dailyLabel = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)),
+                    dailyLabel = s.dailyDate(today),
                     dailyPreview = daily.train.first().input,
                     dailyDone = vm.dailyDone(progress),
-                    continueLabel = cont?.let { p -> "World ${worlds.indexOfFirst { it.info.id == p.worldId } + 1} · #${p.index + 1}" },
+                    continueLabel = cont?.let { p -> s.puzzleLabel(worlds.indexOfFirst { it.info.id == p.worldId } + 1, p.index + 1) },
                     worlds = worlds,
                 ),
                 onDaily = { nav.play(daily, daily = true) },
@@ -77,7 +77,7 @@ fun AppNav(vm: AppViewModel) {
             val wid = entry.arguments!!.getString("wid")!!
             val info = vm.repo.worlds.first { it.id == wid }
             WorldScreen(
-                state = WorldState(info.title, info.subtitle, vm.repo.puzzles(wid).map { progress.record(it.id) }),
+                state = WorldState(info.id, info.title, info.subtitle, vm.repo.puzzles(wid).map { progress.record(it.id) }),
                 onBack = { nav.popBackStack() },
                 onPuzzle = { i -> nav.play(vm.repo.puzzle(wid, i)) },
             )
@@ -100,6 +100,7 @@ fun AppNav(vm: AppViewModel) {
 
 @Composable
 private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle, isDaily: Boolean) {
+    val s = LocalStrings.current
     val view = LocalView.current
     val worldPos = vm.repo.worlds.indexOfFirst { it.id == puzzle.worldId } + 1
     var round by remember { mutableIntStateOf(0) }
@@ -121,7 +122,7 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
     }
 
     PuzzleScreen(
-        title = if (isDaily) "Daily puzzle" else "World $worldPos · #${puzzle.index + 1}",
+        title = if (isDaily) s.dailyPuzzle.lowercase(s.locale).replaceFirstChar { it.titlecase(s.locale) } else s.puzzleLabel(worldPos, puzzle.index + 1),
         session = session,
         lastResult = lastResult,
         resultTick = tick,
@@ -143,7 +144,7 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
                 )
                 if (next.finished) {
                     val out = vm.finish(next, isDaily)
-                    finish = Finish(next.allSolved, out.stars, out.newlyUnlockedWorld?.subtitle, out.dailyStreak)
+                    finish = Finish(next.allSolved, out.stars, out.newlyUnlockedWorld?.let { s.worldSubtitle(it.id, it.subtitle) }, out.dailyStreak)
                     if (out.newlyUnlockedWorld != null) vm.feedback.play(Cue.UNLOCK, view)
                 }
             },
@@ -160,6 +161,7 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
 
 @Composable
 private fun SettingsRoute(vm: AppViewModel, nav: NavHostController) {
+    val s = LocalStrings.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -171,14 +173,14 @@ private fun SettingsRoute(vm: AppViewModel, nav: NavHostController) {
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val r = vm.exportTo(uri)
-            Toast.makeText(ctx, if (r.isSuccess) "Progress exported" else "Export failed, try another location", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, if (r.isSuccess) s.exported else s.exportFailed, Toast.LENGTH_SHORT).show()
         }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             vm.readImport(uri)
                 .onSuccess { pendingImport = it }
-                .onFailure { Toast.makeText(ctx, "That file isn't ARC-Abba progress", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(ctx, s.notProgressFile, Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -194,20 +196,19 @@ private fun SettingsRoute(vm: AppViewModel, nav: NavHostController) {
     pendingImport?.let { p ->
         AlertDialog(
             onDismissRequest = { pendingImport = null },
-            title = { Text("Replace progress?") },
+            title = { Text(s.replaceTitle) },
             text = {
                 Text(
-                    "This replaces your current progress (${vm.progress.value.totalSolved} solved) " +
-                        "with the file (${p.totalSolved} solved). This can't be undone.",
+                    s.replaceBody(vm.progress.value.totalSolved, p.totalSolved),
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     vm.applyImport(p); pendingImport = null
-                    Toast.makeText(ctx, "Progress imported", Toast.LENGTH_SHORT).show()
-                }) { Text("Replace progress") }
+                    Toast.makeText(ctx, s.imported, Toast.LENGTH_SHORT).show()
+                }) { Text(s.replaceConfirm) }
             },
-            dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Keep current") } },
+            dismissButton = { TextButton(onClick = { pendingImport = null }) { Text(s.keepCurrent) } },
         )
     }
 }

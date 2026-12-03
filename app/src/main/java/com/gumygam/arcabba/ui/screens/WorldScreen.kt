@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui.screens
 
+import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +44,7 @@ import com.gumygam.arcabba.ui.components.Stars
 import com.gumygam.arcabba.ui.theme.LocalArcExtras
 
 data class WorldState(
+    val id: String,
     val title: String,
     val subtitle: String,
     val records: List<PuzzleRecord>,
@@ -54,6 +56,7 @@ data class WorldState(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorldScreen(state: WorldState, onBack: () -> Unit, onPuzzle: (Int) -> Unit) {
+    val s = LocalStrings.current
     val grid = rememberLazyGridState(initialFirstVisibleItemIndex = (state.firstOpen - 8).coerceAtLeast(0))
     val flags = state.flags
     Scaffold(
@@ -61,15 +64,15 @@ fun WorldScreen(state: WorldState, onBack: () -> Unit, onPuzzle: (Int) -> Unit) 
             TopAppBar(
                 title = {
                     Column {
-                        Text(state.subtitle, style = MaterialTheme.typography.titleMedium)
+                        Text(s.worldSubtitle(state.id, state.subtitle), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "${state.title} · ${flags.count { it }}/${flags.size} solved",
+                            s.worldProgress(s.worldTitle(state.id, state.title), flags.count { it }, flags.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.back) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -91,6 +94,7 @@ fun WorldScreen(state: WorldState, onBack: () -> Unit, onPuzzle: (Int) -> Unit) 
 
 @Composable
 private fun LevelTile(index: Int, rec: PuzzleRecord, open: Boolean, current: Boolean, onClick: () -> Unit) {
+    val s = LocalStrings.current
     val extras = LocalArcExtras.current
     val shape = RoundedCornerShape(12.dp)
     val bg = when {
@@ -105,10 +109,10 @@ private fun LevelTile(index: Int, rec: PuzzleRecord, open: Boolean, current: Boo
         else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     }
     val status = when {
-        rec.solved -> "solved, ${rec.stars} stars"
-        rec.failedOnce && open -> "failed, try again"
-        open -> "open"
-        else -> "locked"
+        rec.solved -> s.tileSolved(rec.stars)
+        rec.failedOnce && open -> s.tileFailed
+        open -> s.tileOpen
+        else -> s.tileLocked
     }
     Box(
         Modifier
@@ -117,7 +121,7 @@ private fun LevelTile(index: Int, rec: PuzzleRecord, open: Boolean, current: Boo
             .background(bg)
             .border(border, shape)
             .clickable(enabled = open, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "Puzzle ${index + 1}, $status" },
+            .semantics(mergeDescendants = true) { contentDescription = s.tile(index + 1, status) },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

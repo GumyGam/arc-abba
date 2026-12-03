@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui.components
 
+import com.gumygam.arcabba.ui.i18n.LocalStrings
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -31,8 +32,9 @@ import kotlin.random.Random
 
 @Composable
 fun Stars(count: Int, size: Dp = 14.dp, modifier: Modifier = Modifier) {
+    val starsLabel = LocalStrings.current.starsOf(count)
     val extras = LocalArcExtras.current
-    Row(modifier.semantics { contentDescription = "$count of 3 stars" }, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+    Row(modifier.semantics { contentDescription = starsLabel }, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
         repeat(3) { i ->
             Icon(
                 if (i < count) Icons.Filled.Star else Icons.Outlined.StarOutline,

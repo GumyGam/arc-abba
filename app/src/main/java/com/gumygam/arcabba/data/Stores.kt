@@ -6,6 +6,7 @@ import com.gumygam.arcabba.core.Progress
 import com.gumygam.arcabba.core.Puzzle
 import com.gumygam.arcabba.core.PuzzleFormat
 import com.gumygam.arcabba.core.WorldInfo
+import com.gumygam.arcabba.ui.i18n.AppLanguage
 import com.gumygam.arcabba.ui.theme.ThemeMode
 import java.io.File
 
@@ -56,6 +57,7 @@ data class Settings(
     val haptics: Boolean = true,
     /** Answer grid starts at the expected output size (an assist; off = official ARC rules). */
     val answerSized: Boolean = false,
+    val language: AppLanguage = AppLanguage.SYSTEM,
 )
 
 class SettingsStore(context: Context) {
@@ -66,6 +68,7 @@ class SettingsStore(context: Context) {
         sound = prefs.getBoolean("sound", true),
         haptics = prefs.getBoolean("haptics", true),
         answerSized = prefs.getBoolean("answer_sized", false),
+        language = runCatching { AppLanguage.valueOf(prefs.getString("language", "SYSTEM")!!) }.getOrDefault(AppLanguage.SYSTEM),
     )
 
     fun save(s: Settings) = prefs.edit()
@@ -73,5 +76,6 @@ class SettingsStore(context: Context) {
         .putBoolean("sound", s.sound)
         .putBoolean("haptics", s.haptics)
         .putBoolean("answer_sized", s.answerSized)
+        .putString("language", s.language.name)
         .apply()
 }

@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui.screens
 
+import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -96,7 +97,6 @@ import com.gumygam.arcabba.ui.components.EditableGrid
 import com.gumygam.arcabba.ui.components.GridPreview
 import com.gumygam.arcabba.ui.components.Stars
 import com.gumygam.arcabba.ui.components.reducedMotion
-import com.gumygam.arcabba.ui.theme.ArcColourNames
 import com.gumygam.arcabba.ui.theme.ArcPalette
 import com.gumygam.arcabba.ui.theme.LocalArcExtras
 
@@ -123,6 +123,7 @@ fun PuzzleScreen(
     finish: Finish?,
     actions: PuzzleActions,
 ) {
+    val s = LocalStrings.current
     var expanded by remember { mutableStateOf<Int?>(null) } // example index, or -1 for the test input
     val shake = remember { Animatable(0f) }
     val calm = reducedMotion()
@@ -139,14 +140,13 @@ fun PuzzleScreen(
                     Column {
                         Text(title, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "${session.puzzle.train.size} examples · ${session.puzzle.test.size} test" +
-                                if (session.puzzle.test.size > 1) "s" else "",
+                            s.puzzleSubtitle(session.puzzle.train.size, session.puzzle.test.size),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
-                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.back) } },
                 actions = { TriesPips(session.attempt.triesLeft, session.attempt.solved) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -192,7 +192,7 @@ fun PuzzleScreen(
     expanded?.let { i ->
         val ex = if (i >= 0) session.puzzle.train[i] else null
         ZoomDialog(
-            title = if (ex != null) "Example ${i + 1}" else "Test input",
+            title = if (ex != null) s.example(i + 1) else s.testInput,
             input = ex?.input ?: session.testInput,
             output = ex?.output,
             onDismiss = { expanded = null },
@@ -203,10 +203,11 @@ fun PuzzleScreen(
 
 @Composable
 private fun TriesPips(left: Int, solved: Boolean) {
+    val s = LocalStrings.current
     val extras = LocalArcExtras.current
     Row(
         Modifier.padding(end = 12.dp).semantics(mergeDescendants = true) {
-            contentDescription = if (solved) "Solved" else "$left of ${Rules.TRIES} tries left"
+            contentDescription = if (solved) s.solved else s.triesLeft(left, Rules.TRIES)
         },
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -223,6 +224,7 @@ private fun TriesPips(left: Int, solved: Boolean) {
 
 @Composable
 private fun ExampleCard(i: Int, ex: Example, modifier: Modifier, onClick: () -> Unit) {
+    val s = LocalStrings.current
     Surface(
         modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(12.dp),
@@ -230,16 +232,16 @@ private fun ExampleCard(i: Int, ex: Example, modifier: Modifier, onClick: () -> 
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(8.dp)) {
-            Text("EXAMPLE ${i + 1}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(s.example(i + 1).uppercase(s.locale), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth().heightIn(max = 160.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { GridPreview(ex.input, label = "Example ${i + 1} input") }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { GridPreview(ex.input, label = s.exampleInput(i + 1)) }
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowForward, null,
                     Modifier.padding(horizontal = 4.dp).size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { GridPreview(ex.output, label = "Example ${i + 1} output") }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { GridPreview(ex.output, label = s.exampleOutput(i + 1)) }
             }
         }
     }
@@ -247,6 +249,7 @@ private fun ExampleCard(i: Int, ex: Example, modifier: Modifier, onClick: () -> 
 
 @Composable
 private fun TestInputCard(session: Session, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val s = LocalStrings.current
     Surface(
         modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(12.dp),
@@ -254,10 +257,10 @@ private fun TestInputCard(session: Session, modifier: Modifier = Modifier, onCli
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
     ) {
         Column(Modifier.padding(8.dp)) {
-            Text("TEST INPUT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(s.testInput.uppercase(s.locale), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(4.dp))
             Box(Modifier.fillMaxWidth().heightIn(max = 160.dp), contentAlignment = Alignment.Center) {
-                GridPreview(session.testInput, label = "Test input")
+                GridPreview(session.testInput, label = s.testInput)
             }
         }
     }
@@ -265,6 +268,7 @@ private fun TestInputCard(session: Session, modifier: Modifier = Modifier, onCli
 
 @Composable
 private fun Workbench(session: Session, lastResult: SubmitResult?, shakeX: Float, actions: PuzzleActions, modifier: Modifier) {
+    val s = LocalStrings.current
     val extras = LocalArcExtras.current
     Column(modifier.navigationBarsPadding()) {
         if (session.puzzle.test.size > 1) {
@@ -274,7 +278,7 @@ private fun Workbench(session: Session, lastResult: SubmitResult?, shakeX: Float
                     Tab(
                         selected = session.testIndex == i,
                         onClick = { actions.update { it.selectTest(i) } },
-                        text = { Text("Test ${i + 1}" + when { a.solved -> " ✓"; a.failed -> " ✕"; else -> "" }) },
+                        text = { Text(s.test(i + 1) + when { a.solved -> " ✓"; a.failed -> " ✕"; else -> "" }) },
                     )
                 }
             }
@@ -309,8 +313,7 @@ private fun Workbench(session: Session, lastResult: SubmitResult?, shakeX: Float
             Text(
                 when {
                     w == null -> ""
-                    w.sizeMismatch -> "Not quite: the size is wrong. ${w.triesLeft} ${if (w.triesLeft == 1) "try" else "tries"} left."
-                    else -> "Not quite. ${w.triesLeft} ${if (w.triesLeft == 1) "try" else "tries"} left."
+                    else -> s.wrong(w.triesLeft, w.sizeMismatch)
                 },
                 color = extras.danger,
                 style = MaterialTheme.typography.bodyMedium,
@@ -328,8 +331,8 @@ private fun Workbench(session: Session, lastResult: SubmitResult?, shakeX: Float
             Icon(Icons.Filled.Check, null)
             Spacer(Modifier.width(8.dp))
             Text(
-                if (done) (if (session.attempt.solved) "Solved" else "Out of tries")
-                else "Check answer",
+                if (done) (if (session.attempt.solved) s.solved else s.outOfTries)
+                else s.checkAnswer,
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -339,47 +342,50 @@ private fun Workbench(session: Session, lastResult: SubmitResult?, shakeX: Float
 
 @Composable
 private fun SizeBar(session: Session, actions: PuzzleActions) {
+    val s = LocalStrings.current
     val g = session.grid
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("YOUR ANSWER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(s.yourAnswer.uppercase(s.locale), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.weight(1f))
-        Stepper("Rows", g.rows, { actions.update { it.resize(g.rows - 1, g.cols) } }, { actions.update { it.resize(g.rows + 1, g.cols) } })
+        Stepper(s.rows, g.rows, { actions.update { it.resize(g.rows - 1, g.cols) } }, { actions.update { it.resize(g.rows + 1, g.cols) } })
         Spacer(Modifier.width(6.dp))
         Text("×", style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.width(6.dp))
-        Stepper("Columns", g.cols, { actions.update { it.resize(g.rows, g.cols - 1) } }, { actions.update { it.resize(g.rows, g.cols + 1) } })
+        Stepper(s.columns, g.cols, { actions.update { it.resize(g.rows, g.cols - 1) } }, { actions.update { it.resize(g.rows, g.cols + 1) } })
     }
 }
 
 @Composable
 private fun Stepper(label: String, value: Int, onMinus: () -> Unit, onPlus: () -> Unit) {
+    val s = LocalStrings.current
     Row(
         Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onMinus, enabled = value > 1, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Filled.Remove, "Fewer ${label.lowercase()}", Modifier.size(16.dp))
+            Icon(Icons.Filled.Remove, s.fewer(label), Modifier.size(16.dp))
         }
-        Text("$value", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { contentDescription = "$value ${label.lowercase()}" })
+        Text("$value", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { contentDescription = s.countOf(value, label) })
         IconButton(onClick = onPlus, enabled = value < Grid.MAX, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Filled.Add, "More ${label.lowercase()}", Modifier.size(16.dp))
+            Icon(Icons.Filled.Add, s.more(label), Modifier.size(16.dp))
         }
     }
 }
 
 @Composable
 private fun ToolRow(session: Session, actions: PuzzleActions) {
+    val s = LocalStrings.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        ToolToggle(Icons.Filled.Edit, "Pencil", session.tool == Tool.PENCIL) { actions.update { it.selectTool(Tool.PENCIL) } }
-        ToolToggle(Icons.Filled.FormatColorFill, "Fill", session.tool == Tool.FILL) { actions.update { it.selectTool(Tool.FILL) } }
-        ToolToggle(Icons.Filled.Colorize, "Pick colour", session.tool == Tool.PICKER) { actions.update { it.selectTool(Tool.PICKER) } }
-        IconButton(onClick = { actions.update { it.copyInput() } }) { Icon(Icons.Filled.ContentCopy, "Copy test input") }
-        IconButton(onClick = { actions.update { it.clear() } }) { Icon(Icons.Outlined.DeleteSweep, "Clear grid") }
+        ToolToggle(Icons.Filled.Edit, s.pencil, session.tool == Tool.PENCIL) { actions.update { it.selectTool(Tool.PENCIL) } }
+        ToolToggle(Icons.Filled.FormatColorFill, s.fill, session.tool == Tool.FILL) { actions.update { it.selectTool(Tool.FILL) } }
+        ToolToggle(Icons.Filled.Colorize, s.pickColour, session.tool == Tool.PICKER) { actions.update { it.selectTool(Tool.PICKER) } }
+        IconButton(onClick = { actions.update { it.copyInput() } }) { Icon(Icons.Filled.ContentCopy, s.copyInput) }
+        IconButton(onClick = { actions.update { it.clear() } }) { Icon(Icons.Outlined.DeleteSweep, s.clearGrid) }
         IconButton(onClick = { actions.update { it.undo() } }, enabled = session.history.canUndo) {
-            Icon(Icons.AutoMirrored.Filled.Undo, "Undo")
+            Icon(Icons.AutoMirrored.Filled.Undo, s.undo)
         }
         IconButton(onClick = { actions.update { it.redo() } }, enabled = session.history.canRedo) {
-            Icon(Icons.AutoMirrored.Filled.Redo, "Redo")
+            Icon(Icons.AutoMirrored.Filled.Redo, s.redo)
         }
     }
 }
@@ -391,6 +397,7 @@ private fun ToolToggle(icon: ImageVector, label: String, selected: Boolean, onCl
 
 @Composable
 private fun Palette(selected: Int, onPick: (Int) -> Unit) {
+    val s = LocalStrings.current
     val extras = LocalArcExtras.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (c in 0 until Grid.COLOURS) {
@@ -408,7 +415,7 @@ private fun Palette(selected: Int, onPick: (Int) -> Unit) {
                         RoundedCornerShape(8.dp),
                     )
                     .clickable(role = Role.RadioButton) { onPick(c) }
-                    .semantics { contentDescription = ArcColourNames[c]; this.selected = isSel },
+                    .semantics { contentDescription = s.colourNames[c]; this.selected = isSel },
                 contentAlignment = Alignment.Center,
             ) {
                 if (isSel) Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = if (c in listOf(0, 1, 2, 6, 9)) Color.White else Color.Black)
@@ -419,18 +426,19 @@ private fun Palette(selected: Int, onPick: (Int) -> Unit) {
 
 @Composable
 private fun ZoomDialog(title: String, input: Grid, output: Grid?, onDismiss: () -> Unit) {
+    val s = LocalStrings.current
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().heightIn(max = 300.dp), contentAlignment = Alignment.Center) { GridPreview(input, label = "$title input") }
+                Box(Modifier.fillMaxWidth().heightIn(max = 300.dp), contentAlignment = Alignment.Center) { GridPreview(input, label = title) }
                 if (output != null) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(8.dp).size(20.dp))
-                    Box(Modifier.fillMaxWidth().heightIn(max = 300.dp), contentAlignment = Alignment.Center) { GridPreview(output, label = "$title output") }
+                    Box(Modifier.fillMaxWidth().heightIn(max = 300.dp), contentAlignment = Alignment.Center) { GridPreview(output, label = title) }
                 }
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(s.close) }
             }
         }
     }
@@ -438,6 +446,7 @@ private fun ZoomDialog(title: String, input: Grid, output: Grid?, onDismiss: () 
 
 @Composable
 private fun ResultDialog(finish: Finish, session: Session, actions: PuzzleActions) {
+    val s = LocalStrings.current
     val extras = LocalArcExtras.current
     var reveal by remember { mutableIntStateOf(-1) }
     Dialog(onDismissRequest = {}) {
@@ -445,7 +454,7 @@ private fun ResultDialog(finish: Finish, session: Session, actions: PuzzleAction
             Column(Modifier.padding(24.dp).widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 AnimatedVisibility(visible = true, enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn()) {
                     Text(
-                        if (finish.solved) "Solved!" else "Out of tries",
+                        if (finish.solved) s.solvedTitle else s.outOfTries,
                         style = MaterialTheme.typography.displaySmall,
                         color = if (finish.solved) extras.success else extras.danger,
                     )
@@ -454,32 +463,32 @@ private fun ResultDialog(finish: Finish, session: Session, actions: PuzzleAction
                 if (finish.solved) {
                     Stars(finish.stars, 34.dp)
                     Spacer(Modifier.height(10.dp))
-                    finish.streak?.let { Text("Daily streak: $it ${if (it == 1) "day" else "days"} 🔥", style = MaterialTheme.typography.titleMedium) }
-                    finish.unlockedWorld?.let { Text("New world unlocked: $it", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+                    finish.streak?.let { Text(s.dailyStreak(it), style = MaterialTheme.typography.titleMedium) }
+                    finish.unlockedWorld?.let { Text(s.worldUnlocked(it), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
                 } else {
                     Text(
-                        "Retrying later is allowed, but a puzzle solved after a fail earns at most 1 star.",
+                        s.failNote,
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
                     if (reveal < 0) {
-                        TextButton(onClick = { reveal = session.attempts.indexOfFirst { it.failed }.coerceAtLeast(0) }) { Text("Show the answer") }
+                        TextButton(onClick = { reveal = session.attempts.indexOfFirst { it.failed }.coerceAtLeast(0) }) { Text(s.showAnswer) }
                     } else {
                         Box(Modifier.fillMaxWidth().heightIn(max = 220.dp), contentAlignment = Alignment.Center) {
-                            GridPreview(session.puzzle.test[reveal].output, label = "Correct answer")
+                            GridPreview(session.puzzle.test[reveal].output, label = s.correctAnswer)
                         }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
                 Button(onClick = actions.onNext, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
-                    Text("Next puzzle", style = MaterialTheme.typography.labelLarge)
+                    Text(s.nextPuzzle, style = MaterialTheme.typography.labelLarge)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!finish.solved && reveal < 0) OutlinedButton(onClick = actions.onRetry) { Text("Retry") }
-                    OutlinedButton(onClick = actions.onBack, colors = ButtonDefaults.outlinedButtonColors()) { Text("Back to map") }
+                    if (!finish.solved && reveal < 0) OutlinedButton(onClick = actions.onRetry) { Text(s.retry) }
+                    OutlinedButton(onClick = actions.onBack, colors = ButtonDefaults.outlinedButtonColors()) { Text(s.backToMap) }
                 }
             }
         }

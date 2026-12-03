@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui.theme
 
+import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -28,7 +29,6 @@ val ArcPalette = listOf(
     Color(0xFF870C25), // 9 maroon
 )
 
-val ArcColourNames = listOf("Black", "Blue", "Red", "Green", "Yellow", "Grey", "Magenta", "Orange", "Sky", "Maroon")
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 
@@ -82,19 +82,21 @@ private val Light = lightColorScheme(
     error = Color(0xFFD7261B),
 )
 
-private val Mono = FontFamily.Monospace
-
-private val ArcTypography = Typography().let { t ->
+private fun arcTypography(mono: FontFamily): Typography = Typography().let { t ->
     t.copy(
-        displaySmall = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 34.sp, letterSpacing = (-1).sp),
-        headlineSmall = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 22.sp),
+        displaySmall = TextStyle(fontFamily = mono, fontWeight = FontWeight.Bold, fontSize = 34.sp,
+            letterSpacing = if (mono == FontFamily.Monospace) (-1).sp else 0.sp),
+        headlineSmall = TextStyle(fontFamily = mono, fontWeight = FontWeight.Bold, fontSize = 22.sp),
         titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
         titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = t.labelLarge.copy(fontFamily = Mono, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
-        labelMedium = t.labelMedium.copy(fontFamily = Mono),
-        labelSmall = t.labelSmall.copy(fontFamily = Mono),
+        labelLarge = t.labelLarge.copy(fontFamily = mono, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
+        labelMedium = t.labelMedium.copy(fontFamily = mono),
+        labelSmall = t.labelSmall.copy(fontFamily = mono),
     )
 }
+
+private val MonoTypography = arcTypography(FontFamily.Monospace)
+private val PlainTypography = arcTypography(FontFamily.Default)
 
 @Composable
 fun ArcTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
@@ -111,6 +113,7 @@ fun ArcTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit
         danger = Color(0xFFD7261B), star = Color(0xFFE0A800), locked = Color(0xFFC9C5BC),
     )
     androidx.compose.runtime.CompositionLocalProvider(LocalArcExtras provides extras) {
-        MaterialTheme(colorScheme = if (dark) Dark else Light, typography = ArcTypography, content = content)
+        val typography = if (LocalStrings.current.monospaceHeadings) MonoTypography else PlainTypography
+        MaterialTheme(colorScheme = if (dark) Dark else Light, typography = typography, content = content)
     }
 }

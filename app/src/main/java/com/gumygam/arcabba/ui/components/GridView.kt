@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui.components
 
+import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,11 +35,12 @@ import com.gumygam.arcabba.ui.theme.LocalArcExtras
 /** Read-only grid thumbnail, sized to the grid's aspect ratio. */
 @Composable
 fun GridPreview(grid: Grid, modifier: Modifier = Modifier, label: String = "grid") {
+    val desc = LocalStrings.current.gridDescription(label, grid.rows, grid.cols)
     val extras = LocalArcExtras.current
     Canvas(
         modifier
             .aspectRatio(grid.cols.toFloat() / grid.rows)
-            .semantics { contentDescription = "$label, ${grid.rows} by ${grid.cols}" },
+            .semantics { contentDescription = desc },
     ) { drawGrid(grid, extras.gridLine, extras.gridFrame) }
 }
 
@@ -76,6 +78,7 @@ fun EditableGrid(
     onTap: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val answerDesc = LocalStrings.current.answerGrid(grid.rows, grid.cols)
     val extras = LocalArcExtras.current
     var scale by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -149,7 +152,7 @@ fun EditableGrid(
                     scaleX = scale; scaleY = scale
                     translationX = pan.x; translationY = pan.y
                 }
-                .semantics { contentDescription = "Answer grid, ${grid.rows} by ${grid.cols}" },
+                .semantics { contentDescription = answerDesc },
         ) {
             boxSize = size
             drawGrid(grid, extras.gridLine, extras.gridFrame)

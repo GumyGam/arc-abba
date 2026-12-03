@@ -34,6 +34,7 @@ An Android puzzle game built from the ARC-AGI reasoning benchmark: 1,147 hand-ma
 - **Daily puzzle and streaks.** A new daily puzzle from worlds 1 and 2 each day. Solve it on consecutive days to build your streak.
 - **Easier sizing (optional).** Settings → Puzzles → *Start the answer at the correct size* starts the answer grid at the expected rows × columns, so you only paint the cells. Off by default (official rules: you set the size).
 - **Tools.** Pencil (tap or drag), fill, colour picker, copy test input, clear, resize, undo and redo, and pinch-to-zoom with two fingers.
+- **Languages.** English and Hebrew (עברית), right-to-left in Hebrew. Settings → Language, or follow the phone. Puzzle grids are never mirrored.
 - **Themes.** Dark (default), light, or follow the system.
 
 Puzzle order within each world is an *estimated* difficulty (grid size, colours, shape change and edit density). ARC publishes no official per-task difficulty.

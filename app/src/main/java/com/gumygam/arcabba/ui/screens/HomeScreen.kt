@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui.screens
 
+import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,6 +72,7 @@ fun HomeScreen(
     onWorld: (String) -> Unit,
     onSettings: () -> Unit,
 ) {
+    val s = LocalStrings.current
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -89,12 +91,12 @@ fun HomeScreen(
             ) {
                 Icon(Icons.Filled.PlayArrow, null)
                 Spacer(Modifier.size(8.dp))
-                Text("Continue · ${state.continueLabel}", style = MaterialTheme.typography.labelLarge)
+                Text(s.continueTo(state.continueLabel), style = MaterialTheme.typography.labelLarge)
             }
         }
         item {
             Text(
-                "Worlds",
+                s.worlds,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(top = 4.dp),
             )
@@ -109,18 +111,19 @@ fun HomeScreen(
 
 @Composable
 private fun Header(onSettings: () -> Unit) {
+    val s = LocalStrings.current
     Row(Modifier.fillMaxWidth().widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo()
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text("ARC-Abba", style = MaterialTheme.typography.displaySmall)
             Text(
-                "Find the rule. Paint the answer.",
+                s.tagline,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
+        IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, s.settings) }
     }
 }
 
@@ -142,10 +145,11 @@ private fun Logo() {
 
 @Composable
 private fun StatsRow(state: HomeState) {
+    val s = LocalStrings.current
     Row(Modifier.fillMaxWidth().widthIn(max = 560.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Stat(Icons.Filled.CheckCircle, "${state.totalSolved}", "of ${state.totalPuzzles} solved", Modifier.weight(1f))
-        Stat(Icons.Outlined.Star, "${state.totalStars}", "stars", Modifier.weight(1f))
-        Stat(Icons.Outlined.LocalFireDepartment, "${state.streak}", "day streak · best ${state.bestStreak}", Modifier.weight(1f))
+        Stat(Icons.Filled.CheckCircle, "${state.totalSolved}", s.solvedOf(state.totalPuzzles), Modifier.weight(1f))
+        Stat(Icons.Outlined.Star, "${state.totalStars}", s.stars, Modifier.weight(1f))
+        Stat(Icons.Outlined.LocalFireDepartment, "${state.streak}", s.streakLabel(state.bestStreak), Modifier.weight(1f))
     }
 }
 
@@ -162,6 +166,7 @@ private fun Stat(icon: ImageVector, value: String, label: String, modifier: Modi
 
 @Composable
 private fun DailyCard(state: HomeState, onDaily: () -> Unit) {
+    val s = LocalStrings.current
     val extras = LocalArcExtras.current
     OutlinedCard(
         onClick = onDaily,
@@ -171,19 +176,18 @@ private fun DailyCard(state: HomeState, onDaily: () -> Unit) {
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("DAILY PUZZLE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(s.dailyPuzzle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Text(state.dailyLabel, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (state.dailyDone) "Solved today. Come back tomorrow to keep your streak."
-                    else "Solve it to grow your streak.",
+                    if (state.dailyDone) s.dailyDone else s.dailyTodo,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.size(12.dp))
             Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
-                GridPreview(state.dailyPreview, label = "Daily puzzle preview")
+                GridPreview(state.dailyPreview, label = s.dailyPreview)
             }
         }
     }
@@ -191,6 +195,7 @@ private fun DailyCard(state: HomeState, onDaily: () -> Unit) {
 
 @Composable
 private fun WorldCard(w: WorldStatus, previousTitle: String?, onWorld: (String) -> Unit) {
+    val s = LocalStrings.current
     val extras = LocalArcExtras.current
     Card(
         modifier = Modifier
@@ -212,10 +217,10 @@ private fun WorldCard(w: WorldStatus, previousTitle: String?, onWorld: (String) 
                 )
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(w.info.subtitle, style = MaterialTheme.typography.titleMedium)
-                    Text(w.info.title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.worldSubtitle(w.info.id, w.info.subtitle), style = MaterialTheme.typography.titleMedium)
+                    Text(s.worldTitle(w.info.id, w.info.title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (!w.unlocked) Icon(Icons.Filled.Lock, "Locked", tint = extras.locked)
+                if (!w.unlocked) Icon(Icons.Filled.Lock, s.locked, tint = extras.locked)
                 else Text("${w.solved}/${w.info.count}", style = MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.height(12.dp))
@@ -227,7 +232,7 @@ private fun WorldCard(w: WorldStatus, previousTitle: String?, onWorld: (String) 
             if (!w.unlocked && previousTitle != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Solve ${Progression.WORLD_UNLOCK} puzzles in world ${w.position} to open",
+                    s.unlockHint(Progression.WORLD_UNLOCK, w.position),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -86,6 +86,7 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation("org.jetbrains.kotlin:kotlin-reflect:2.0.21")
     if (screenshots) {
         testImplementation(libs.robolectric)
         testImplementation(platform(libs.compose.bom))
