@@ -1,6 +1,6 @@
 package com.gumygam.arcabba.ui.theme
 
-import com.gumygam.arcabba.ui.i18n.LocalStrings
+import com.gumygam.arcabba.R
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -11,6 +11,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -82,21 +83,24 @@ private val Light = lightColorScheme(
     error = Color(0xFFD7261B),
 )
 
-private fun arcTypography(mono: FontFamily): Typography = Typography().let { t ->
-    t.copy(
-        displaySmall = TextStyle(fontFamily = mono, fontWeight = FontWeight.Bold, fontSize = 34.sp,
-            letterSpacing = if (mono == FontFamily.Monospace) (-1).sp else 0.sp),
-        headlineSmall = TextStyle(fontFamily = mono, fontWeight = FontWeight.Bold, fontSize = 22.sp),
-        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = t.labelLarge.copy(fontFamily = mono, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
-        labelMedium = t.labelMedium.copy(fontFamily = mono),
-        labelSmall = t.labelSmall.copy(fontFamily = mono),
+/** Rubik (SIL OFL 1.1): one variable font with Latin and Hebrew, so both languages share a look. */
+val Rubik = FontFamily(
+    Font(R.font.rubik, FontWeight.Normal), Font(R.font.rubik, FontWeight.Medium),
+    Font(R.font.rubik, FontWeight.SemiBold), Font(R.font.rubik, FontWeight.Bold),
+)
+
+private val ArcTypography: Typography = Typography().let { t ->
+    fun TextStyle.r(weight: FontWeight? = null) = copy(fontFamily = Rubik, fontWeight = weight ?: fontWeight)
+    Typography(
+        displayLarge = t.displayLarge.r(), displayMedium = t.displayMedium.r(),
+        displaySmall = t.displaySmall.r(FontWeight.Bold).copy(fontSize = 32.sp),
+        headlineLarge = t.headlineLarge.r(), headlineMedium = t.headlineMedium.r(),
+        headlineSmall = t.headlineSmall.r(FontWeight.Bold).copy(fontSize = 22.sp),
+        titleLarge = t.titleLarge.r(FontWeight.SemiBold), titleMedium = t.titleMedium.r(FontWeight.SemiBold), titleSmall = t.titleSmall.r(),
+        bodyLarge = t.bodyLarge.r(), bodyMedium = t.bodyMedium.r(), bodySmall = t.bodySmall.r(),
+        labelLarge = t.labelLarge.r(FontWeight.Bold), labelMedium = t.labelMedium.r(), labelSmall = t.labelSmall.r(),
     )
 }
-
-private val MonoTypography = arcTypography(FontFamily.Monospace)
-private val PlainTypography = arcTypography(FontFamily.Default)
 
 @Composable
 fun ArcTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
@@ -113,7 +117,6 @@ fun ArcTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit
         danger = Color(0xFFD7261B), star = Color(0xFFE0A800), locked = Color(0xFFC9C5BC),
     )
     androidx.compose.runtime.CompositionLocalProvider(LocalArcExtras provides extras) {
-        val typography = if (LocalStrings.current.monospaceHeadings) MonoTypography else PlainTypography
-        MaterialTheme(colorScheme = if (dark) Dark else Light, typography = typography, content = content)
+        MaterialTheme(colorScheme = if (dark) Dark else Light, typography = ArcTypography, content = content)
     }
 }

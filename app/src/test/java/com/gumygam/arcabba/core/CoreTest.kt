@@ -85,8 +85,9 @@ class ProgressTest {
 
     @Test fun worldUnlock() {
         assertTrue(Progression.worldUnlocked(0, 0))
-        assertFalse(Progression.worldUnlocked(1, 19))
-        assertTrue(Progression.worldUnlocked(1, 20))
+        assertTrue(Progression.worldUnlocked(1, 0)) // Basics is optional
+        assertFalse(Progression.worldUnlocked(2, 19))
+        assertTrue(Progression.worldUnlocked(2, 20))
     }
 
     @Test fun streakContinuesAndBreaks() {
@@ -96,6 +97,28 @@ class ProgressTest {
         assertEquals(0, p.liveStreak(d.plusDays(3)))
         p = p.withDailySolved(d.plusDays(5))
         assertEquals(1, p.streak); assertEquals(2, p.bestStreak)
+    }
+
+    @Test fun freezeEarnedEverySevenDaysCoversMissedDays() {
+        var p = Progress()
+        for (i in 0 until 7) p = p.withDailySolved(d.plusDays(i.toLong()))
+        assertEquals(7, p.streak); assertEquals(1, p.freezes)
+        assertEquals(7, p.liveStreak(d.plusDays(8))) // one missed day is still covered
+        assertEquals(0, p.liveStreak(d.plusDays(9)))
+        val saved = p.withDailySolved(d.plusDays(8)) // skipped day 7
+        assertEquals(8, saved.streak); assertEquals(0, saved.freezes)
+        val lost = p.withDailySolved(d.plusDays(9)) // skipped two days with one freeze
+        assertEquals(1, lost.streak)
+        for (i in 7 until 30) p = p.withDailySolved(d.plusDays(i.toLong()))
+        assertEquals(Progress.MAX_FREEZES, p.freezes)
+    }
+
+    @Test fun dailyTiersAreTrackedPerDay() {
+        val p = Progress().withDailyTier(d, 0).withDailyTier(d, 2)
+        assertTrue(p.dailyDone(d, 0)); assertFalse(p.dailyDone(d, 1)); assertTrue(p.dailyDone(d, 2))
+        assertFalse(p.dailyDone(d.plusDays(1), 0))
+        assertFalse(p.withDailyTier(d.plusDays(1), 1).dailyDone(d.plusDays(1), 0))
+        assertTrue((0..2).map { Progression.dailyIndex(d, 500, it) }.toSet().size > 1)
     }
 
     @Test fun keepsBestStars() {
@@ -136,7 +159,7 @@ class BundledPuzzlesTest {
 
     @Test fun allWorldsParseAndMatchIndex() {
         val worlds = PuzzleFormat.parseIndex(File(dir, "index.json").readText())
-        assertEquals(listOf("w1", "w2", "w3", "w4"), worlds.map { it.id })
+        assertEquals(listOf("w0", "w1", "w2", "w3", "w4"), worlds.map { it.id })
         val ids = mutableSetOf<String>()
         for (w in worlds) {
             val puzzles = PuzzleFormat.parseWorld(File(dir, "${w.id}.json").readText())
@@ -145,7 +168,8 @@ class BundledPuzzlesTest {
                 assertTrue("duplicate ${p.id}", ids.add(p.id))
                 assertTrue(p.train.isNotEmpty() && p.test.isNotEmpty())
             }
-            assertTrue("sorted by difficulty", puzzles.zipWithNext().all { (a, b) -> a.difficulty <= b.difficulty })
+            if (w.id == "w0") assertTrue("basics have a family", puzzles.size in 10..15 && puzzles.all { it.family != null })
+            else assertTrue("sorted by difficulty", puzzles.all { it.family == null } && puzzles.zipWithNext().all { (a, b) -> a.difficulty <= b.difficulty })
         }
         assertEquals(1147, ids.size)
     }

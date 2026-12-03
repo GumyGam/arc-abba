@@ -91,6 +91,10 @@ fun SettingsScreen(
                     }
                 }
                 HorizontalDivider()
+                Section(st.display)
+                SwitchRow(st.symbols, settings.symbols) { v -> onChange { it.copy(symbols = v) } }
+                Text(st.symbolsHelp, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalDivider()
                 Section(st.feel)
                 SwitchRow(st.sound, settings.sound) { v -> onChange { it.copy(sound = v) } }
                 SwitchRow(st.haptics, settings.haptics) { v -> onChange { it.copy(haptics = v) } }

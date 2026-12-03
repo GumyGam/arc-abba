@@ -1,5 +1,9 @@
 package com.gumygam.arcabba.ui.rewards
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -112,12 +116,16 @@ fun CoinChip(coins: Int, modifier: Modifier = Modifier) {
 fun RewardLines(coins: Int, lines: List<String>) {
     if (coins <= 0 && lines.isEmpty()) return
     val s = LocalStrings.current
+    // Count the coins up from zero (instant under reduced motion).
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    val shown by animateIntAsState(if (started || reducedMotion()) coins else 0, tween(700), label = "coins")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (coins > 0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.MonetizationOn, null, Modifier.size(20.dp), tint = LocalArcExtras.current.star)
                 Spacer(Modifier.width(6.dp))
-                Text(s.plusCoins(coins), style = MaterialTheme.typography.titleMedium)
+                Text(s.plusCoins(shown), style = MaterialTheme.typography.titleMedium)
             }
         }
         lines.forEach {

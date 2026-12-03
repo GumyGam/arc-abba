@@ -25,8 +25,15 @@ class PuzzleRepository(private val context: Context) {
 
     fun puzzle(worldId: String, index: Int): Puzzle = puzzles(worldId)[index]
 
-    /** Daily pool: the first two worlds, in a fixed order. */
-    fun dailyPool(): List<Puzzle> = worlds.take(2).flatMap { puzzles(it.id) }
+    /** Daily pools by tier: 0 easy, 1 medium, 2 hard. Fixed order, so a date always maps to the same puzzle. */
+    fun dailyPool(tier: Int): List<Puzzle> {
+        val w1 = puzzles("w1"); val w2 = puzzles("w2"); val w3 = puzzles("w3")
+        return when (tier) {
+            0 -> puzzles("w0") + w1.take(180)
+            1 -> w1.drop(180) + w2.take(150)
+            else -> w2.drop(150) + w3
+        }
+    }
 }
 
 /** Progress in app-private storage, written atomically so a crash can't corrupt it. */
@@ -58,6 +65,8 @@ data class Settings(
     /** Answer grid starts at the expected output size (an assist; off = official ARC rules). */
     val answerSized: Boolean = false,
     val language: AppLanguage = AppLanguage.SYSTEM,
+    /** Shape symbols on colours (accessibility). On by default. */
+    val symbols: Boolean = true,
 )
 
 class SettingsStore(context: Context) {
@@ -68,6 +77,7 @@ class SettingsStore(context: Context) {
         sound = prefs.getBoolean("sound", true),
         haptics = prefs.getBoolean("haptics", true),
         answerSized = prefs.getBoolean("answer_sized", false),
+        symbols = prefs.getBoolean("symbols", true),
         language = runCatching { AppLanguage.valueOf(prefs.getString("language", "SYSTEM")!!) }.getOrDefault(AppLanguage.SYSTEM),
     )
 
@@ -76,6 +86,7 @@ class SettingsStore(context: Context) {
         .putBoolean("sound", s.sound)
         .putBoolean("haptics", s.haptics)
         .putBoolean("answer_sized", s.answerSized)
+        .putBoolean("symbols", s.symbols)
         .putString("language", s.language.name)
         .apply()
 }

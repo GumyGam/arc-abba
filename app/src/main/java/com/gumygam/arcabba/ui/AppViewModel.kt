@@ -73,25 +73,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun solvedFlags(worldId: String, p: Progress = _progress.value): List<Boolean> =
         repo.puzzles(worldId).map { p.record(it.id).solved }
 
-    fun dailyPuzzle(date: LocalDate = today()): Puzzle {
-        val pool = repo.dailyPool()
-        return pool[Progression.dailyIndex(date, pool.size)]
+    fun dailyPuzzle(tier: Int, date: LocalDate = today()): Puzzle {
+        val pool = repo.dailyPool(tier)
+        return pool[Progression.dailyIndex(date, pool.size, tier)]
     }
 
-    fun dailyDone(p: Progress = _progress.value): Boolean = p.lastDailyEpochDay == today().toEpochDay()
-
-    /** First open, unsolved puzzle in the furthest unlocked world. */
+    /** Next puzzle: the tutorial world first for a brand-new player, otherwise the furthest unlocked world. */
     fun continuePuzzle(p: Progress = _progress.value): Puzzle? {
-        for (w in worldStatuses(p).filter { it.unlocked }.reversed()) {
-            val flags = solvedFlags(w.info.id, p)
-            val i = flags.indices.firstOrNull { !flags[it] && Progression.unlocked(flags, it) }
-            if (i != null) return repo.puzzle(w.info.id, i)
+        fun firstOpen(worldId: String): Puzzle? {
+            val flags = solvedFlags(worldId, p)
+            return flags.indices.firstOrNull { !flags[it] && Progression.unlocked(flags, it) }?.let { repo.puzzle(worldId, it) }
         }
-        return null
+        val statuses = worldStatuses(p)
+        val solvedOutsideBasics = statuses.drop(1).sumOf { it.solved }
+        if (solvedOutsideBasics == 0) firstOpen(statuses.first().info.id)?.let { return it }
+        for (w in statuses.drop(1).filter { it.unlocked }.reversed()) firstOpen(w.info.id)?.let { return it }
+        return firstOpen(statuses.first().info.id)
     }
 
     /** Persist a finished session and report what changed. */
-    fun finish(session: Session, isDaily: Boolean): SolveOutcome {
+    /** [dailyTier]: 0-2 when this is one of today's daily puzzles, else null. */
+    fun finish(session: Session, dailyTier: Int?): SolveOutcome {
         val before = _progress.value
         val today = today()
         val rec = before.record(session.puzzle.id)
@@ -104,8 +106,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             stars = Rules.stars(session.attempts, retriedAfterFail = afterFail)
             if (session.hintsUsed > 0) stars = minOf(stars, 2) // a hint caps the puzzle at 2 stars
             next = next.withSolved(session.puzzle.id, stars, today)
-            if (isDaily) { next = next.withDailySolved(today); streak = next.streak }
-            val (np, sum) = Rewards.onEvent(next, GameEvent.PuzzleSolved(stars, firstTime = !rec.solved, daily = isDaily, afterFail = afterFail), today)
+            next = next.withDailySolved(today)
+            if (before.lastDailyEpochDay != today.toEpochDay()) streak = next.streak // first win today: show the streak
+            var bonus = 0
+            if (dailyTier != null && !next.dailyDone(today, dailyTier)) {
+                bonus = Rewards.DAILY_BONUS[dailyTier]
+                next = next.withDailyTier(today, dailyTier)
+            }
+            val (np, sum) = Rewards.onEvent(next,
+                GameEvent.PuzzleSolved(stars, firstTime = !rec.solved, daily = dailyTier != null, afterFail = afterFail, bonus = bonus), today)
             next = np
             summary = sum
         } else {
@@ -166,7 +175,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val stars = com.gumygam.arcabba.core.console.Scoring.stars(moves, par)
         val before = _progress.value
         val first = before.consoleRecord(gameId, level) == null
-        val (next, sum) = Rewards.onEvent(before.withConsole(gameId, level, moves, stars), GameEvent.ConsoleCleared(stars, first), today())
+        val (next, sum) = Rewards.onEvent(before.withConsole(gameId, level, moves, stars).withDailySolved(today()), GameEvent.ConsoleCleared(stars, first), today())
         commit(next)
         return stars to sum
     }

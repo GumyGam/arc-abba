@@ -1,5 +1,8 @@
 package com.gumygam.arcabba.ui
 
+import com.gumygam.arcabba.ui.screens.StatsState
+import com.gumygam.arcabba.ui.screens.StatsScreen
+import com.gumygam.arcabba.ui.screens.DailyView
 import com.gumygam.arcabba.ui.screens.HintKind
 import com.gumygam.arcabba.ui.rewards.RewardsState
 import com.gumygam.arcabba.ui.rewards.RewardsScreen
@@ -53,11 +56,21 @@ import com.gumygam.arcabba.ui.screens.PuzzleActions
 import com.gumygam.arcabba.ui.screens.PuzzleScreen
 import com.gumygam.arcabba.ui.screens.SettingsScreen
 import com.gumygam.arcabba.ui.screens.WorldScreen
+import com.gumygam.arcabba.ui.screens.WorldStat
 import com.gumygam.arcabba.ui.screens.WorldState
 import kotlinx.coroutines.launch
 
-private fun NavHostController.play(p: Puzzle, daily: Boolean = false) =
-    navigate("play/${p.worldId}/${p.index}?daily=$daily")
+/** [tier]: 0-2 for one of today's daily puzzles, -1 otherwise. */
+private fun NavHostController.play(p: Puzzle, tier: Int = -1) =
+    navigate("play/${p.worldId}/${p.index}?daily=$tier")
+
+private fun shareText(ctx: android.content.Context, text: String) {
+    // Plain text through the system share sheet: no permission, nothing leaves the phone unless the player sends it.
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+    runCatching { ctx.startActivity(android.content.Intent.createChooser(send, null)) }
+}
+
+private const val REPO_URL = "https://github.com/GumyGam/arc-abba"
 
 @Composable
 fun AppNav(vm: AppViewModel) {
@@ -68,7 +81,7 @@ fun AppNav(vm: AppViewModel) {
         composable("home") {
             val s = LocalStrings.current
             val today = vm.today()
-            val daily = vm.dailyPuzzle(today)
+            val dailies = (0..2).map { vm.dailyPuzzle(it, today) }
             val cont = vm.continuePuzzle(progress)
             val worlds = vm.worldStatuses(progress)
             HomeScreen(
@@ -79,9 +92,8 @@ fun AppNav(vm: AppViewModel) {
                     streak = progress.liveStreak(today),
                     bestStreak = progress.bestStreak,
                     dailyLabel = s.dailyDate(today),
-                    dailyPreview = daily.train.first().input,
-                    dailyDone = vm.dailyDone(progress),
-                    continueLabel = cont?.let { p -> s.puzzleLabel(worlds.indexOfFirst { it.info.id == p.worldId } + 1, p.index + 1) },
+                    dailies = dailies.mapIndexed { t, p -> DailyView(p.train.first().input, progress.dailyDone(today, t)) },
+                    continueLabel = cont?.let { p -> s.puzzleLabel(worlds.indexOfFirst { it.info.id == p.worldId }, p.index + 1) },
                     worlds = worlds,
                     consoleStars = progress.console.values.sumOf { it.stars },
                     consoleMaxStars = ConsoleGames.size * 12 * 3,
@@ -92,15 +104,19 @@ fun AppNav(vm: AppViewModel) {
                     missionsDone = Rewards.missionProgress(progress.rewards, today).count { (m, v) -> v >= m.target },
                     spinReady = Rewards.canSpin(progress.rewards, today),
                     chests = progress.rewards.chests,
+                    freezes = progress.freezes,
+                    showMeta = progress.totalSolved + progress.console.size >= 10,
                 ),
-                onDaily = { nav.play(daily, daily = true) },
+                onDaily = { t -> nav.play(dailies[t], t) },
                 onContinue = { cont?.let { nav.play(it) } },
                 onWorld = { nav.navigate("world/$it") },
                 onSettings = { nav.navigate("settings") },
                 onConsole = { nav.navigate("console") },
                 onRewards = { nav.navigate("rewards") },
+                onStats = { nav.navigate("stats") },
             )
         }
+        composable("stats") { StatsRoute(vm, nav) }
         composable("rewards") { RewardsRoute(vm, nav) }
         composable("console") {
             ConsoleHomeScreen(ConsoleGames, { vm.consoleRecords(it, progress) }, { nav.navigate("console/$it") }, { nav.popBackStack() })
@@ -130,22 +146,23 @@ fun AppNav(vm: AppViewModel) {
             arguments = listOf(
                 navArgument("wid") { type = NavType.StringType },
                 navArgument("idx") { type = NavType.IntType },
-                navArgument("daily") { type = NavType.BoolType; defaultValue = false },
+                navArgument("daily") { type = NavType.IntType; defaultValue = -1 },
             ),
         ) { entry ->
             val a = entry.arguments!!
             val puzzle = vm.repo.puzzle(a.getString("wid")!!, a.getInt("idx"))
-            PuzzleRoute(vm, nav, puzzle, a.getBoolean("daily"))
+            PuzzleRoute(vm, nav, puzzle, a.getInt("daily").takeIf { it in 0..2 })
         }
         composable("settings") { SettingsRoute(vm, nav) }
     }
 }
 
 @Composable
-private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle, isDaily: Boolean) {
+private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle, dailyTier: Int?) {
+    val ctx = LocalContext.current
     val s = LocalStrings.current
     val view = LocalView.current
-    val worldPos = vm.repo.worlds.indexOfFirst { it.id == puzzle.worldId } + 1
+    val worldPos = vm.repo.worlds.indexOfFirst { it.id == puzzle.worldId }
     var round by remember { mutableIntStateOf(0) }
     // Read once per puzzle: toggling the setting mid-puzzle never wipes work in progress.
     val sizedToAnswer = remember(puzzle.id, round) { vm.settings.value.answerSized }
@@ -160,13 +177,13 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
         val flags = vm.solvedFlags(puzzle.worldId)
         val nextIdx = (puzzle.index + 1 until flags.size).firstOrNull { !flags[it] && Progression.unlocked(flags, it) }
             ?: flags.indices.firstOrNull { !flags[it] && Progression.unlocked(flags, it) }
-        val next = if (isDaily) vm.continuePuzzle() else nextIdx?.let { vm.repo.puzzle(puzzle.worldId, it) }
+        val next = if (dailyTier != null) vm.continuePuzzle() else nextIdx?.let { vm.repo.puzzle(puzzle.worldId, it) }
         nav.popBackStack()
         if (next != null) nav.play(next)
     }
 
     PuzzleScreen(
-        title = if (isDaily) s.dailyPuzzle.lowercase(s.locale).replaceFirstChar { it.titlecase(s.locale) } else s.puzzleLabel(worldPos, puzzle.index + 1),
+        title = if (dailyTier != null) s.dailyTitle(dailyTier) else s.puzzleLabel(worldPos, puzzle.index + 1),
         session = session,
         lastResult = lastResult,
         resultTick = tick,
@@ -187,9 +204,16 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
                     view,
                 )
                 if (next.finished) {
-                    val out = vm.finish(next, isDaily)
+                    val out = vm.finish(next, dailyTier)
+                    val share = if (dailyTier != null && next.allSolved) buildString {
+                        append("ARC-Abba · ").append(s.dailyTitle(dailyTier)).append(" · ").append(vm.today()).append('\n')
+                        append("⭐".repeat(out.stars)).append('\n')
+                        // one row per test: a red square for each wrong try, then a green one. No colours of the answer.
+                        next.attempts.forEach { a -> append("🟥".repeat(a.triesUsed - 1)).append("🟩").append('\n') }
+                        append("🔥 ").append(s.shareStreak(vm.progress.value.liveStreak(vm.today()))).append('\n').append(REPO_URL)
+                    } else null
                     finish = Finish(next.allSolved, out.stars, out.newlyUnlockedWorld?.let { s.worldSubtitle(it.id, it.subtitle) }, out.dailyStreak,
-                        out.rewards.coins, s.rewardLines(out.rewards))
+                        out.rewards.coins, s.rewardLines(out.rewards), share)
                     if (out.newlyUnlockedWorld != null) vm.feedback.play(Cue.UNLOCK, view)
                 }
             },
@@ -198,8 +222,9 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
             onStroke = {
                 // Throttle paint ticks so long strokes don't turn into a buzz.
                 val now = System.currentTimeMillis()
-                if (now - lastPaint > 45) { vm.feedback.play(Cue.PAINT, view); lastPaint = now }
+                if (now - lastPaint > 45) { vm.feedback.note(session.colour, view); lastPaint = now }
             },
+            onShare = { shareText(ctx, it) },
             onHint = { kind ->
                 val cost = if (kind == HintKind.SIZE) Rewards.HINT_SIZE_COST else Rewards.HINT_CELL_COST
                 val hinted = if (kind == HintKind.SIZE) session.hintSize() else session.hintCell()
@@ -354,6 +379,37 @@ private fun RewardsRoute(vm: AppViewModel, nav: NavHostController) {
         onOpenChest = {
             vm.openChest()?.let { (prize, sum) -> chestPrize = prize; notes = s.rewardLines(sum); vm.feedback.play(Cue.UNLOCK, view) }
         },
+        onBack = { nav.popBackStack() },
+    )
+}
+
+@Composable
+private fun StatsRoute(vm: AppViewModel, nav: NavHostController) {
+    val ctx = LocalContext.current
+    val s = LocalStrings.current
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    val today = vm.today()
+    val day = today.toEpochDay()
+    val monthStart = today.withDayOfMonth(1).toEpochDay()
+    val solvedDays = progress.records.values.mapNotNull { r -> r.solvedEpochDay.takeIf { r.solved } }
+    val worlds = vm.worldStatuses(progress)
+    val state = StatsState(
+        solved = progress.totalSolved,
+        total = worlds.sumOf { it.info.count },
+        stars = progress.totalStars,
+        threeStar = progress.records.values.count { it.stars == 3 },
+        thisMonth = solvedDays.count { it >= monthStart },
+        streak = progress.liveStreak(today),
+        bestStreak = progress.bestStreak,
+        freezes = progress.freezes,
+        consoleCleared = progress.console.size,
+        consoleTotal = ConsoleGames.size * 12,
+        worlds = worlds.map { WorldStat(it.info.id, it.info.title, it.info.subtitle, it.solved, it.info.count) },
+        days = (34 downTo 0).map { back -> solvedDays.count { it == day - back } },
+    )
+    StatsScreen(
+        state,
+        onShare = { shareText(ctx, s.shareStats(state.solved, state.stars, state.bestStreak) + "\n" + REPO_URL) },
         onBack = { nav.popBackStack() },
     )
 }

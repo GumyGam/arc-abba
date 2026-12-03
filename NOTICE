@@ -25,3 +25,8 @@ the games Keys, Sorter, Trail, Twins and Gridlock, their rules, artwork and all 
 ARC-Abba authors, released under this repository's MIT licence. They are not derived from ARC-AGI-3 game files or
 code and are not affiliated with or endorsed by ARC Prize, nor with any commercial puzzle product.
 
+Rubik font (app/src/main/res/font/rubik.ttf)
+  https://github.com/googlefonts/rubik
+  Copyright 2015 The Rubik Project Authors. SIL Open Font License 1.1.
+  Full text: licenses/Rubik-OFL.txt
+

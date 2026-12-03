@@ -1,5 +1,7 @@
 package com.gumygam.arcabba
 
+import com.gumygam.arcabba.ui.components.LocalGridStyle
+import com.gumygam.arcabba.ui.components.GridStyle
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -31,7 +33,10 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val ready by vm.ready.collectAsStateWithLifecycle()
             val strings = stringsFor(settings.language)
-            CompositionLocalProvider(LocalStrings provides strings, LocalLayoutDirection provides strings.direction) {
+            CompositionLocalProvider(
+                LocalStrings provides strings, LocalLayoutDirection provides strings.direction,
+                LocalGridStyle provides GridStyle(symbols = settings.symbols),
+            ) {
                 ArcTheme(settings.theme) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         if (ready) AppNav(vm)

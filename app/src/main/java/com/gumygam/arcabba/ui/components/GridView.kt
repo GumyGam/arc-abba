@@ -1,5 +1,10 @@
 package com.gumygam.arcabba.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -37,21 +42,92 @@ import com.gumygam.arcabba.ui.theme.LocalArcExtras
 fun GridPreview(grid: Grid, modifier: Modifier = Modifier, label: String = "grid") {
     val desc = LocalStrings.current.gridDescription(label, grid.rows, grid.cols)
     val extras = LocalArcExtras.current
+    val style = LocalGridStyle.current
     Canvas(
         modifier
             .aspectRatio(grid.cols.toFloat() / grid.rows)
             .semantics { contentDescription = desc },
-    ) { drawGrid(grid, extras.gridLine, extras.gridFrame) }
+    ) { drawGrid(grid, extras.gridLine, extras.gridFrame, style) }
 }
 
-private fun DrawScope.drawGrid(grid: Grid, line: androidx.compose.ui.graphics.Color, frame: androidx.compose.ui.graphics.Color) {
+/** How grids are drawn: shape symbols on colours (accessibility) and an optional highlighted colour. */
+data class GridStyle(val symbols: Boolean = true, val focus: Int? = null)
+
+val LocalGridStyle = compositionLocalOf { GridStyle() }
+
+private val LIGHT_COLOURS = setOf(3, 4, 5, 7, 8)
+private val DimBase = Color(0xFF101114)
+private const val POP_NS = 170_000_000L
+
+/** One cell's pop animation: starts [delayNs] after [t0] (set on the first frame), drawn over [old]. */
+private class Pop(val delayNs: Long, val old: Int) { var t0: Long = -1 }
+
+/**
+ * A distinct shape per colour, so colour is never the only clue. Black (0) has none.
+ * Drawn with lines and circles only: no allocation per cell.
+ */
+fun DrawScope.drawGlyph(colour: Int, topLeft: Offset, cell: Float) {
+    if (colour == 0) return
+    val tone = if (colour in LIGHT_COLOURS) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.72f)
+    val cx = topLeft.x + cell / 2
+    val cy = topLeft.y + cell / 2
+    val g = minOf(cell, 30.dp.toPx()) // keep symbols small and light on big cells
+    val r = g * 0.22f
+    val w = (g * 0.09f).coerceAtLeast(1f)
+    when (colour) {
+        1 -> drawCircle(tone, r * 0.7f, Offset(cx, cy))                                   // blue: dot
+        2 -> {                                                                             // red: cross
+            drawLine(tone, Offset(cx - r, cy - r), Offset(cx + r, cy + r), w)
+            drawLine(tone, Offset(cx - r, cy + r), Offset(cx + r, cy - r), w)
+        }
+        3 -> {                                                                             // green: triangle
+            val a = Offset(cx, cy - r); val b = Offset(cx - r, cy + r * 0.8f); val c = Offset(cx + r, cy + r * 0.8f)
+            drawLine(tone, a, b, w); drawLine(tone, b, c, w); drawLine(tone, c, a, w)
+        }
+        4 -> drawCircle(tone, r, Offset(cx, cy), style = Stroke(w))                       // yellow: ring
+        5 -> drawLine(tone, Offset(cx - r, cy), Offset(cx + r, cy), w)                    // grey: horizontal bar
+        6 -> {                                                                             // magenta: plus
+            drawLine(tone, Offset(cx - r, cy), Offset(cx + r, cy), w)
+            drawLine(tone, Offset(cx, cy - r), Offset(cx, cy + r), w)
+        }
+        7 -> {                                                                             // orange: diamond
+            val t = Offset(cx, cy - r); val rt = Offset(cx + r, cy); val bt = Offset(cx, cy + r); val l = Offset(cx - r, cy)
+            drawLine(tone, t, rt, w); drawLine(tone, rt, bt, w); drawLine(tone, bt, l, w); drawLine(tone, l, t, w)
+        }
+        8 -> drawLine(tone, Offset(cx, cy - r), Offset(cx, cy + r), w)                    // sky: vertical bar
+        9 -> drawRect(tone, Offset(cx - r * 0.8f, cy - r * 0.8f), Size(r * 1.6f, r * 1.6f), style = Stroke(w)) // maroon: square
+    }
+}
+
+private fun DrawScope.drawGrid(
+    grid: Grid, line: Color, frame: Color, style: GridStyle,
+    pops: Map<Int, Pop>? = null, now: Long = 0L,
+) {
     val cell = minOf(size.width / grid.cols, size.height / grid.rows)
     val w = cell * grid.cols
     val h = cell * grid.rows
     val ox = (size.width - w) / 2
     val oy = (size.height - h) / 2
+    val glyphs = style.symbols && cell >= 14f
+    fun tint(v: Int): Color = if (style.focus != null && v != style.focus) ArcPalette[v].copy(alpha = 0.18f) else ArcPalette[v]
+    if (style.focus != null) drawRect(DimBase, Offset(ox, oy), Size(w, h))
     for (r in 0 until grid.rows) for (c in 0 until grid.cols) {
-        drawRect(ArcPalette[grid[r, c]], Offset(ox + c * cell, oy + r * cell), Size(cell + 0.5f, cell + 0.5f))
+        val v = grid[r, c]
+        val o = Offset(ox + c * cell, oy + r * cell)
+        val pop = pops?.get(r * grid.cols + c)
+        val e = if (pop == null || pop.t0 < 0) -1L else now - pop.t0 - pop.delayNs
+        if (pop != null && e < POP_NS) {
+            drawRect(tint(pop.old), o, Size(cell + 0.5f, cell + 0.5f))
+            if (e >= 0) { // new colour pops in: 0.55 -> 1.12 -> 1
+                val p = e.toFloat() / POP_NS
+                val k = if (p < 0.6f) 0.55f + (1.12f - 0.55f) * (p / 0.6f) else 1.12f - 0.12f * ((p - 0.6f) / 0.4f)
+                val side = cell * k
+                drawRect(tint(v), Offset(o.x + (cell - side) / 2, o.y + (cell - side) / 2), Size(side, side))
+            }
+            continue
+        }
+        drawRect(tint(v), o, Size(cell + 0.5f, cell + 0.5f))
+        if (glyphs && (style.focus == null || v == style.focus)) drawGlyph(v, o, cell)
     }
     if (cell >= 6f) {
         val sw = (cell * 0.06f).coerceIn(0.6f, 1.5f)
@@ -77,7 +153,49 @@ fun EditableGrid(
     onCancel: () -> Unit,
     onTap: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Changes when the puzzle is solved: plays a top-to-bottom wave over the whole grid. */
+    celebrate: Int = 0,
 ) {
+    val style = LocalGridStyle.current
+    val calm = reducedMotion()
+    // ---- cell pop / fill ripple / solve wave. Animated values are read only in the draw phase.
+    val pops = remember { HashMap<Int, Pop>() }
+    val frame = remember { mutableLongStateOf(0L) }
+    var animating by remember { mutableStateOf(false) }
+    val prev = remember { arrayOfNulls<Grid>(1) }
+    val origin = remember { intArrayOf(0, 0) }
+    if (prev[0] !== grid) {
+        val old = prev[0]
+        prev[0] = grid
+        if (!calm && old != null && old.rows == grid.rows && old.cols == grid.cols) {
+            var changed = 0
+            for (r in 0 until grid.rows) for (c in 0 until grid.cols) if (old[r, c] != grid[r, c]) changed++
+            if (changed > 0) {
+                val ripple = changed > 2 // fill, clear, copy: spread outwards from the touched cell
+                for (r in 0 until grid.rows) for (c in 0 until grid.cols) if (old[r, c] != grid[r, c]) {
+                    val d = if (ripple) kotlin.math.abs(r - origin[0]) + kotlin.math.abs(c - origin[1]) else 0
+                    pops[r * grid.cols + c] = Pop(minOf(d * 14_000_000L, 350_000_000L), old[r, c])
+                }
+                animating = true
+            }
+        } else pops.clear()
+    }
+    LaunchedEffect(celebrate) {
+        if (celebrate > 0 && !calm) {
+            for (r in 0 until grid.rows) for (c in 0 until grid.cols) pops[r * grid.cols + c] = Pop(r * 28_000_000L, grid[r, c])
+            animating = true
+        }
+    }
+    LaunchedEffect(animating) {
+        while (animating) {
+            withFrameNanos { t ->
+                val it = pops.values.iterator()
+                while (it.hasNext()) { val p = it.next(); if (p.t0 < 0) p.t0 = t else if (t - p.t0 - p.delayNs >= POP_NS) it.remove() }
+                frame.longValue = t
+                if (pops.isEmpty()) animating = false
+            }
+        }
+    }
     val answerDesc = LocalStrings.current.answerGrid(grid.rows, grid.cols)
     val extras = LocalArcExtras.current
     var scale by remember { mutableFloatStateOf(1f) }
@@ -103,6 +221,7 @@ fun EditableGrid(
         val c = ((local.x - ox) / cell).toInt()
         val r = ((local.y - oy) / cell).toInt()
         if (r !in 0 until g.rows || c !in 0 until g.cols) return null
+        origin[0] = r; origin[1] = c
         return r to c
     }
 
@@ -155,7 +274,7 @@ fun EditableGrid(
                 .semantics { contentDescription = answerDesc },
         ) {
             boxSize = size
-            drawGrid(grid, extras.gridLine, extras.gridFrame)
+            drawGrid(grid, extras.gridLine, extras.gridFrame, style, pops, frame.longValue)
         }
     }
 }

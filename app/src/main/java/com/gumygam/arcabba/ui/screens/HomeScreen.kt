@@ -1,5 +1,10 @@
 package com.gumygam.arcabba.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.gumygam.arcabba.ui.components.pressable
+import com.gumygam.arcabba.ui.components.Mood
+import com.gumygam.arcabba.ui.components.Abba
 import com.gumygam.arcabba.ui.rewards.LevelRow
 import com.gumygam.arcabba.ui.rewards.CoinChip
 import com.gumygam.arcabba.ui.i18n.LocalStrings
@@ -54,6 +59,8 @@ import com.gumygam.arcabba.ui.components.GridPreview
 import com.gumygam.arcabba.ui.theme.ArcPalette
 import com.gumygam.arcabba.ui.theme.LocalArcExtras
 
+data class DailyView(val preview: Grid, val done: Boolean)
+
 data class HomeState(
     val totalSolved: Int,
     val totalPuzzles: Int,
@@ -61,8 +68,8 @@ data class HomeState(
     val streak: Int,
     val bestStreak: Int,
     val dailyLabel: String,
-    val dailyPreview: Grid,
-    val dailyDone: Boolean,
+    /** Today's easy / medium / hard puzzles. */
+    val dailies: List<DailyView>,
     val continueLabel: String?,
     val worlds: List<WorldStatus>,
     val consoleStars: Int = 0,
@@ -74,17 +81,21 @@ data class HomeState(
     val missionsDone: Int = 0,
     val spinReady: Boolean = false,
     val chests: Int = 0,
+    val freezes: Int = 0,
+    /** Missions, spin and chests stay off the home screen until a new player has a few wins. */
+    val showMeta: Boolean = true,
 )
 
 @Composable
 fun HomeScreen(
     state: HomeState,
-    onDaily: () -> Unit,
+    onDaily: (Int) -> Unit,
     onContinue: () -> Unit,
     onWorld: (String) -> Unit,
     onSettings: () -> Unit,
     onConsole: () -> Unit = {},
     onRewards: () -> Unit = {},
+    onStats: () -> Unit = {},
 ) {
     val s = LocalStrings.current
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -95,7 +106,7 @@ fun HomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item { Header(onSettings, state.coins, onRewards) }
-        item { StatsRow(state) }
+        item { StatsRow(state, onStats) }
         item { DailyCard(state, onDaily) }
         if (state.continueLabel != null) item {
             Button(
@@ -129,7 +140,7 @@ fun HomeScreen(
 private fun Header(onSettings: () -> Unit, coins: Int, onRewards: () -> Unit) {
     val s = LocalStrings.current
     Row(Modifier.fillMaxWidth().widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo()
+        Abba(Mood.IDLE, 44.dp)
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text("ARC-Abba", style = MaterialTheme.typography.displaySmall)
@@ -161,12 +172,17 @@ private fun Logo() {
 }
 
 @Composable
-private fun StatsRow(state: HomeState) {
+private fun StatsRow(state: HomeState, onStats: () -> Unit) {
     val s = LocalStrings.current
-    Row(Modifier.fillMaxWidth().widthIn(max = 560.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+        Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(RoundedCornerShape(14.dp)).pressable(onClick = onStats)
+            .semantics { contentDescription = s.stats },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Stat(Icons.Filled.CheckCircle, "${state.totalSolved}", s.solvedOf(state.totalPuzzles), Modifier.weight(1f))
         Stat(Icons.Outlined.Star, "${state.totalStars}", s.stars, Modifier.weight(1f))
-        Stat(Icons.Outlined.LocalFireDepartment, "${state.streak}", s.streakLabel(state.bestStreak), Modifier.weight(1f))
+        Stat(Icons.Outlined.LocalFireDepartment, "${state.streak}",
+            s.streakLabel(state.bestStreak) + if (state.freezes > 0) "\n❄ " + s.freezes(state.freezes) else "", Modifier.weight(1f))
     }
 }
 
@@ -182,30 +198,45 @@ private fun Stat(icon: ImageVector, value: String, label: String, modifier: Modi
 }
 
 @Composable
-private fun DailyCard(state: HomeState, onDaily: () -> Unit) {
+private fun DailyCard(state: HomeState, onDaily: (Int) -> Unit) {
     val s = LocalStrings.current
     val extras = LocalArcExtras.current
+    val allDone = state.dailies.isNotEmpty() && state.dailies.all { it.done }
     OutlinedCard(
-        onClick = onDaily,
         modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.5.dp, if (state.dailyDone) extras.success else MaterialTheme.colorScheme.primary),
+        border = BorderStroke(1.5.dp, if (allDone) extras.success else MaterialTheme.colorScheme.primary),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(s.dailyPuzzle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(state.dailyLabel, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (state.dailyDone) s.dailyDone else s.dailyTodo,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        Column(Modifier.padding(16.dp)) {
+            Text(s.dailyPuzzle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(state.dailyLabel, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                state.dailies.forEachIndexed { tier, d ->
+                    val label = s.dailyTiers[tier] + if (d.done) ", " + s.solved else ""
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .pressable { onDaily(tier) }
+                            .padding(8.dp)
+                            .semantics(mergeDescendants = true) { contentDescription = label },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) { GridPreview(d.preview, label = s.dailyPreview) }
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (d.done) Icon(Icons.Filled.CheckCircle, null, Modifier.size(14.dp), tint = extras.success)
+                            Text(" " + s.dailyTiers[tier], style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.size(12.dp))
-            Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
-                GridPreview(state.dailyPreview, label = s.dailyPreview)
-            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (allDone) s.dailyAllDone else s.dailyTodo,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -219,7 +250,7 @@ private fun WorldCard(w: WorldStatus, previousTitle: String?, onWorld: (String) 
             .fillMaxWidth()
             .widthIn(max = 560.dp)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = w.unlocked, role = Role.Button) { onWorld(w.info.id) },
+            .pressable(enabled = w.unlocked) { onWorld(w.info.id) },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -227,7 +258,7 @@ private fun WorldCard(w: WorldStatus, previousTitle: String?, onWorld: (String) 
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${w.position + 1}",
+                    "${w.position}",
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.headlineSmall,
                     color = if (w.unlocked) ArcPalette[listOf(1, 3, 7, 2)[w.position % 4]] else extras.locked,
@@ -249,7 +280,7 @@ private fun WorldCard(w: WorldStatus, previousTitle: String?, onWorld: (String) 
             if (!w.unlocked && previousTitle != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    s.unlockHint(Progression.WORLD_UNLOCK, w.position),
+                    s.unlockHint(Progression.WORLD_UNLOCK, w.position - 1),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -263,7 +294,7 @@ private fun ConsoleCard(state: HomeState, onConsole: () -> Unit) {
     val s = LocalStrings.current
     Card(
         modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(RoundedCornerShape(18.dp))
-            .clickable(role = Role.Button, onClick = onConsole),
+            .pressable(onClick = onConsole),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceVariant),
     ) {
@@ -290,7 +321,7 @@ private fun RewardsCard(state: HomeState, onRewards: () -> Unit) {
     val s = LocalStrings.current
     Card(
         modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(RoundedCornerShape(18.dp))
-            .clickable(role = Role.Button, onClick = onRewards),
+            .pressable(onClick = onRewards),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -298,7 +329,7 @@ private fun RewardsCard(state: HomeState, onRewards: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             LevelRow(state.level, state.xpInLevel, state.xpForNext)
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.showMeta) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pill(s.missionsCount(state.missionsDone, 3), highlight = false)
                 if (state.spinReady) Pill(s.spinReady, highlight = true)
                 if (state.chests > 0) Pill(s.chestsReady(state.chests), highlight = true)

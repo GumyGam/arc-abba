@@ -185,6 +185,27 @@ abstract class Strings {
     abstract val hintNothing: String
     abstract val notEnoughCoins: String
     abstract val secretFound: String
+
+    // v1.5: tutorial prompts, daily trio, freezes, symbols, stats, share
+    abstract fun familyPrompt(id: String): String
+    abstract val dailyTiers: List<String>
+    abstract fun dailyTitle(tier: Int): String
+    abstract val dailyAllDone: String
+    abstract fun freezes(n: Int): String
+    abstract val display: String
+    abstract val symbols: String
+    abstract val symbolsHelp: String
+    abstract val stats: String
+    abstract val statSolved: String
+    abstract val statFirstTry: String
+    abstract fun statThisMonth(n: Int): String
+    abstract val statBestStreak: String
+    abstract val statConsole: String
+    abstract val statLastWeeks: String
+    abstract val share: String
+    abstract fun shareStats(solved: Int, stars: Int, streak: Int): String
+    abstract fun shareStreak(n: Int): String
+    abstract val statStreak: String
 }
 
 object En : Strings() {
@@ -192,7 +213,7 @@ object En : Strings() {
     override val locale: Locale = Locale.ENGLISH
     override val datePattern = "EEEE, d MMMM"
 
-    override val tagline = "Find the rule. Paint the answer."
+    override val tagline = "The test they give the AI. Now it's your turn."
     override val settings = "Settings"
     override val back = "Back"
     override val worlds = "Worlds"
@@ -201,9 +222,9 @@ object En : Strings() {
     override fun solvedOf(total: Int) = "of $total solved"
     override val stars = "stars"
     override fun streakLabel(best: Int) = "day streak · best $best"
-    override val dailyPuzzle = "DAILY PUZZLE"
+    override val dailyPuzzle = "DAILY PUZZLES"
     override val dailyDone = "Solved today. Come back tomorrow to keep your streak."
-    override val dailyTodo = "Solve it to grow your streak."
+    override val dailyTodo = "Any win today keeps your streak."
     override val dailyPreview = "Daily puzzle preview"
     override val locked = "Locked"
     override fun unlockHint(need: Int, world: Int) = "Solve $need puzzles in world $world to open"
@@ -345,7 +366,7 @@ object En : Strings() {
     override fun missionText(id: String) = when (id) {
         "solve2" -> "Solve 2 puzzles"
         "star3" -> "Solve a puzzle with 3 stars"
-        "daily" -> "Solve the daily puzzle"
+        "daily" -> "Solve a daily puzzle"
         "console3" -> "Clear 3 Console levels"
         "console_star3" -> "Clear a Console level with 3 stars"
         "stars6" -> "Earn 6 stars"
@@ -389,6 +410,36 @@ object En : Strings() {
     override val hintNothing = "Nothing to reveal right now."
     override val notEnoughCoins = "Not enough coins"
     override val secretFound = "Secret found!"
+
+    override fun familyPrompt(id: String) = when (id) {
+        "recolor" -> "Each colour turns into another colour."
+        "mirror" -> "The picture is flipped, like in a mirror."
+        "rotate" -> "The picture is turned."
+        "scale" -> "Everything grows bigger."
+        "tile" -> "The picture repeats."
+        "reflect" -> "The picture gets a mirrored twin."
+        else -> ""
+    }
+    override val dailyTiers = listOf("Easy", "Medium", "Hard")
+    override fun dailyTitle(tier: Int) = "Daily · ${dailyTiers[tier]}"
+    override val dailyAllDone = "All three solved. See you tomorrow!"
+    override fun freezes(n: Int) = if (n == 1) "1 streak freeze" else "$n streak freezes"
+    override val display = "Display"
+    override val symbols = "Symbols on colours"
+    override val symbolsHelp = "Each colour also gets a shape, so colour is never the only clue. " +
+        "Long-press a colour in the palette to highlight it everywhere."
+    override val stats = "Stats"
+    override val statSolved = "Puzzles solved"
+    override val statFirstTry = "Solved with 3 stars"
+    override fun statThisMonth(n: Int) = "This month: ${if (n == 1) "1 puzzle" else "$n puzzles"}"
+    override val statBestStreak = "Best streak"
+    override val statConsole = "Console levels"
+    override val statLastWeeks = "Last 5 weeks"
+    override val share = "Share"
+    override fun shareStats(solved: Int, stars: Int, streak: Int) =
+        "ARC-Abba: $solved puzzles solved, $stars stars, best streak $streak."
+    override fun shareStreak(n: Int) = "Streak: $n"
+    override val statStreak = "Current streak"
 }
 
 object He : Strings() {
@@ -399,7 +450,7 @@ object He : Strings() {
     private fun tries(n: Int) = if (n == 1) "ניסיון אחד" else "$n ניסיונות"
     private fun starsWord(n: Int) = if (n == 1) "כוכב אחד" else "$n כוכבים"
 
-    override val tagline = "מוצאים את הכלל. מציירים את התשובה."
+    override val tagline = "המבחן שנותנים לבינה המלאכותית. עכשיו תורך."
     override val settings = "הגדרות"
     override val back = "חזרה"
     override val worlds = "עולמות"
@@ -408,13 +459,14 @@ object He : Strings() {
     override fun solvedOf(total: Int) = "נפתרו מתוך $total"
     override val stars = "כוכבים"
     override fun streakLabel(best: Int) = "ימים ברצף · שיא $best"
-    override val dailyPuzzle = "החידה היומית"
+    override val dailyPuzzle = "החידות היומיות"
     override val dailyDone = "נפתרה היום. אפשר לחזור מחר כדי לשמור על הרצף."
-    override val dailyTodo = "פתרון החידה מאריך את הרצף."
+    override val dailyTodo = "כל ניצחון היום שומר על הרצף."
     override val dailyPreview = "תצוגה מקדימה של החידה היומית"
     override val locked = "נעול"
     override fun unlockHint(need: Int, world: Int) = "כדי לפתוח צריך לפתור $need חידות בעולם $world"
     override fun worldTitle(id: String, fallback: String) = when (id) {
+        "w0" -> "יסודות"
         "w1" -> "ARC-1 · אימון"
         "w2" -> "ARC-1 · הערכה"
         "w3" -> "ARC-2 · אימון"
@@ -422,6 +474,7 @@ object He : Strings() {
         else -> fallback
     }
     override fun worldSubtitle(id: String, fallback: String) = when (id) {
+        "w0" -> "צעדים ראשונים"
         "w1" -> "מגרש החימום"
         "w2" -> "אולמות המבחן"
         "w3" -> "דפוסים עמוקים"
@@ -566,7 +619,7 @@ object He : Strings() {
     override fun missionText(id: String) = when (id) {
         "solve2" -> "לפתור 2 חידות"
         "star3" -> "לפתור חידה עם 3 כוכבים"
-        "daily" -> "לפתור את החידה היומית"
+        "daily" -> "לפתור חידה יומית"
         "console3" -> "להשלים 3 שלבים בקונסולה"
         "console_star3" -> "להשלים שלב בקונסולה עם 3 כוכבים"
         "stars6" -> "לצבור 6 כוכבים"
@@ -610,6 +663,36 @@ object He : Strings() {
     override val hintNothing = "אין כרגע מה לגלות."
     override val notEnoughCoins = "אין מספיק מטבעות"
     override val secretFound = "התגלה סוד!"
+
+    override fun familyPrompt(id: String) = when (id) {
+        "recolor" -> "כל צבע הופך לצבע אחר."
+        "mirror" -> "התמונה מתהפכת, כמו במראה."
+        "rotate" -> "התמונה מסתובבת."
+        "scale" -> "הכול גדל."
+        "tile" -> "התמונה חוזרת על עצמה."
+        "reflect" -> "לתמונה מתווסף תאום במראה."
+        else -> ""
+    }
+    override val dailyTiers = listOf("קלה", "בינונית", "קשה")
+    override fun dailyTitle(tier: Int) = "יומית · ${dailyTiers[tier]}"
+    override val dailyAllDone = "שלוש החידות נפתרו. נתראה מחר!"
+    override fun freezes(n: Int) = if (n == 1) "הקפאת רצף אחת" else "$n הקפאות רצף"
+    override val display = "תצוגה"
+    override val symbols = "סמלים על הצבעים"
+    override val symbolsHelp = "כל צבע מקבל גם צורה, כך שהצבע אינו הרמז היחיד. " +
+        "לחיצה ארוכה על צבע בלוח הצבעים מדגישה אותו בכל הרשתות."
+    override val stats = "נתונים"
+    override val statSolved = "חידות שנפתרו"
+    override val statFirstTry = "נפתרו עם 3 כוכבים"
+    override fun statThisMonth(n: Int) = "החודש: ${if (n == 1) "חידה אחת" else "$n חידות"}"
+    override val statBestStreak = "שיא הרצף"
+    override val statConsole = "שלבי קונסולה"
+    override val statLastWeeks = "5 השבועות האחרונים"
+    override val share = "שיתוף"
+    override fun shareStats(solved: Int, stars: Int, streak: Int) =
+        "ARC-Abba: $solved חידות נפתרו, $stars כוכבים, שיא רצף $streak."
+    override fun shareStreak(n: Int) = "רצף: $n"
+    override val statStreak = "הרצף הנוכחי"
 }
 
 /** SYSTEM follows the phone: Hebrew if the device language is Hebrew (reported as "iw" or "he"), else English. */

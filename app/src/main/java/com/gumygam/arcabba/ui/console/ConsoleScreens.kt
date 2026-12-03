@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui.console
 
+import com.gumygam.arcabba.ui.components.Abba
 import com.gumygam.arcabba.ui.rewards.RewardLines
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -286,7 +287,7 @@ private fun ClearedDialog(c: ConsoleClear, actions: PlayActions) {
                 Text(if (c.hasNext) s.levelCleared else s.allCleared, style = MaterialTheme.typography.headlineSmall,
                     color = extras.success, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(10.dp))
-                Stars(c.stars, 34.dp)
+                Stars(c.stars, 34.dp, animate = true)
                 Spacer(Modifier.height(8.dp))
                 Text(s.clearedIn(c.moves, c.par), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(6.dp))

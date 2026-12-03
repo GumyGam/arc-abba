@@ -1,5 +1,16 @@
 package com.gumygam.arcabba.ui.screens
 
+import kotlinx.coroutines.delay
+import com.gumygam.arcabba.ui.components.drawGlyph
+import com.gumygam.arcabba.ui.components.LocalGridStyle
+import com.gumygam.arcabba.ui.components.Mood
+import com.gumygam.arcabba.ui.components.Abba
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import com.gumygam.arcabba.ui.rewards.RewardLines
 import com.gumygam.arcabba.ui.rewards.CoinChip
 import com.gumygam.arcabba.core.Rewards
@@ -108,7 +119,14 @@ import com.gumygam.arcabba.ui.theme.LocalArcExtras
 data class Finish(
     val solved: Boolean, val stars: Int, val unlockedWorld: String?, val streak: Int?,
     val coins: Int = 0, val bonuses: List<String> = emptyList(),
+    /** Spoiler-free text for the share sheet (daily puzzles). */
+    val shareText: String? = null,
 )
+
+/** Colour highlighted by a long-press on the palette; every grid on the screen dims the others. */
+class ColourFocus(val colour: Int?, val set: (Int?) -> Unit)
+
+val LocalColourFocus = compositionLocalOf { ColourFocus(null) {} }
 
 enum class HintKind { SIZE, CELL }
 
@@ -121,11 +139,30 @@ class PuzzleActions(
     val onRetry: () -> Unit,
     val onStroke: () -> Unit,
     val onHint: (HintKind) -> Unit = {},
+    val onShare: (String) -> Unit = {},
 )
+
+@Composable
+fun PuzzleScreen(
+    title: String,
+    session: Session,
+    lastResult: SubmitResult?,
+    resultTick: Int,
+    finish: Finish?,
+    actions: PuzzleActions,
+    coins: Int = 0,
+) {
+    var focus by remember { mutableStateOf<Int?>(null) }
+    val base = LocalGridStyle.current
+    CompositionLocalProvider(
+        LocalGridStyle provides base.copy(focus = focus),
+        LocalColourFocus provides ColourFocus(focus) { focus = it },
+    ) { PuzzleContent(title, session, lastResult, resultTick, finish, actions, coins) }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PuzzleScreen(
+private fun PuzzleContent(
     title: String,
     session: Session,
     lastResult: SubmitResult?,
@@ -152,7 +189,7 @@ fun PuzzleScreen(
                     Column {
                         Text(title, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            s.puzzleSubtitle(session.puzzle.train.size, session.puzzle.test.size),
+                            session.puzzle.family?.let { s.familyPrompt(it) } ?: s.puzzleSubtitle(session.puzzle.train.size, session.puzzle.test.size),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -179,7 +216,7 @@ fun PuzzleScreen(
                         session.puzzle.train.forEachIndexed { i, ex -> ExampleCard(i, ex, Modifier.fillMaxWidth()) { expanded = i } }
                     }
                     Column(Modifier.weight(0.58f).fillMaxHeight()) {
-                        Workbench(session, lastResult, shake.value, actions, Modifier.weight(1f))
+                        Workbench(session, lastResult, shake.value, actions, Modifier.weight(1f), if (finish?.solved == true) resultTick else 0)
                     }
                 }
             } else {
@@ -197,7 +234,7 @@ fun PuzzleScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Workbench(session, lastResult, shake.value, actions, Modifier.weight(1f).padding(horizontal = 12.dp))
+                    Workbench(session, lastResult, shake.value, actions, Modifier.weight(1f).padding(horizontal = 12.dp), if (finish?.solved == true) resultTick else 0)
                 }
             }
             Confetti(if (finish?.solved == true) resultTick else 0)
@@ -213,7 +250,10 @@ fun PuzzleScreen(
             onDismiss = { expanded = null },
         )
     }
-    if (finish != null) ResultDialog(finish, session, actions)
+    // Solved: let the grid play its wave before the result appears.
+    var showResult by remember(finish) { mutableStateOf(finish == null || !finish.solved || calm) }
+    LaunchedEffect(finish) { if (finish?.solved == true && !showResult) { delay(700); showResult = true } }
+    if (finish != null && showResult) ResultDialog(finish, session, actions)
     if (hintsOpen && finish == null) HintDialog(session, coins, actions) { hintsOpen = false }
 }
 
@@ -283,7 +323,7 @@ private fun TestInputCard(session: Session, modifier: Modifier = Modifier, onCli
 }
 
 @Composable
-private fun Workbench(session: Session, lastResult: SubmitResult?, shakeX: Float, actions: PuzzleActions, modifier: Modifier) {
+private fun Workbench(session: Session, lastResult: SubmitResult?, shakeX: Float, actions: PuzzleActions, modifier: Modifier, celebrate: Int = 0) {
     val s = LocalStrings.current
     val extras = LocalArcExtras.current
     Column(modifier.navigationBarsPadding()) {
@@ -314,6 +354,7 @@ private fun Workbench(session: Session, lastResult: SubmitResult?, shakeX: Float
                 onCancel = { actions.update { it.cancelStroke() } },
                 onTap = { r, c -> if (!locked) { actions.update { it.touch(r, c) }; actions.onStroke() } },
                 modifier = Modifier.fillMaxSize(),
+                celebrate = celebrate,
             )
         }
         ToolRow(session, actions)
@@ -411,30 +452,39 @@ private fun ToolToggle(icon: ImageVector, label: String, selected: Boolean, onCl
     FilledTonalIconToggleButton(checked = selected, onCheckedChange = { onClick() }) { Icon(icon, label) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Palette(selected: Int, onPick: (Int) -> Unit) {
     val s = LocalStrings.current
     val extras = LocalArcExtras.current
+    val symbols = LocalGridStyle.current.symbols
+    val focus = LocalColourFocus.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (c in 0 until Grid.COLOURS) {
             val isSel = c == selected
+            val dim = focus.colour != null && focus.colour != c
             Box(
                 Modifier
                     .weight(1f)
                     .padding(horizontal = 2.dp)
                     .height(40.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(ArcPalette[c])
+                    .background(ArcPalette[c].copy(alpha = if (dim) 0.3f else 1f))
                     .border(
                         if (isSel) 3.dp else 1.dp,
                         if (isSel) MaterialTheme.colorScheme.onBackground else extras.gridFrame,
                         RoundedCornerShape(8.dp),
                     )
-                    .clickable(role = Role.RadioButton) { onPick(c) }
+                    .combinedClickable(
+                        role = Role.RadioButton,
+                        onLongClick = { focus.set(if (focus.colour == c) null else c) }, // highlight this colour everywhere
+                        onClick = { focus.set(null); onPick(c) },
+                    )
+                    .drawBehind { if (symbols && !dim) drawGlyph(c, Offset((size.width - size.height) / 2, 0f), size.height) }
                     .semantics { contentDescription = s.colourNames[c]; this.selected = isSel },
                 contentAlignment = Alignment.Center,
             ) {
-                if (isSel) Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = if (c in listOf(0, 1, 2, 6, 9)) Color.White else Color.Black)
+                if (isSel && !symbols) Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = if (c in listOf(0, 1, 2, 6, 9)) Color.White else Color.Black)
             }
         }
     }
@@ -468,6 +518,8 @@ private fun ResultDialog(finish: Finish, session: Session, actions: PuzzleAction
     Dialog(onDismissRequest = {}) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(24.dp).widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Abba(if (finish.solved) Mood.HAPPY else Mood.SAD, 56.dp)
+                Spacer(Modifier.height(6.dp))
                 AnimatedVisibility(visible = true, enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn()) {
                     Text(
                         if (finish.solved) s.solvedTitle else s.outOfTries,
@@ -477,7 +529,7 @@ private fun ResultDialog(finish: Finish, session: Session, actions: PuzzleAction
                 }
                 Spacer(Modifier.height(10.dp))
                 if (finish.solved) {
-                    Stars(finish.stars, 34.dp)
+                    Stars(finish.stars, 34.dp, animate = true)
                     Spacer(Modifier.height(10.dp))
                     finish.streak?.let { Text(s.dailyStreak(it), style = MaterialTheme.typography.titleMedium) }
                     finish.unlockedWorld?.let { Text(s.worldUnlocked(it), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
@@ -505,6 +557,7 @@ private fun ResultDialog(finish: Finish, session: Session, actions: PuzzleAction
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    finish.shareText?.let { t -> OutlinedButton(onClick = { actions.onShare(t) }) { Text(s.share) } }
                     if (!finish.solved && reveal < 0) OutlinedButton(onClick = actions.onRetry) { Text(s.retry) }
                     OutlinedButton(onClick = actions.onBack, colors = ButtonDefaults.outlinedButtonColors()) { Text(s.backToMap) }
                 }

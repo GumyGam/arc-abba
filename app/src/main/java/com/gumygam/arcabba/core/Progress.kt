@@ -28,6 +28,10 @@ data class Progress(
     val console: Map<String, ConsoleRecord> = emptyMap(),
     /** Coins, XP, missions, achievements, spin and chests. Absent in older files, which still import. */
     val rewards: RewardState = RewardState(),
+    val freezes: Int = 0,
+    /** Which of today's three daily puzzles are solved (bit per tier), and for which day. */
+    val dailyDay: Long? = null,
+    val dailyMask: Int = 0,
 ) {
     fun consoleRecord(game: String, level: Int): ConsoleRecord? = console["$game:$level"]
 
@@ -53,23 +57,44 @@ data class Progress(
 
     fun withFailed(id: String): Progress = copy(records = records + (id to record(id).copy(failedOnce = true)))
 
-    /** Streak counts consecutive days on which the daily puzzle was solved. */
+    /**
+     * Record that the player won something today. The streak counts consecutive days with at least one win.
+     * A missed day is covered automatically by a streak freeze when one is held; every 7th streak day earns a
+     * freeze (at most [MAX_FREEZES] held).
+     */
     fun withDailySolved(today: LocalDate): Progress {
         val day = today.toEpochDay()
-        if (lastDailyEpochDay == day) return this
-        val s = if (lastDailyEpochDay == day - 1) streak + 1 else 1
-        return copy(streak = s, bestStreak = maxOf(bestStreak, s), lastDailyEpochDay = day)
+        val last = lastDailyEpochDay
+        if (last == day) return this
+        val missed = if (last == null) Long.MAX_VALUE else day - last - 1
+        var f = freezes
+        val s = when {
+            missed == 0L -> streak + 1
+            missed in 1..f.toLong() -> { f -= missed.toInt(); streak + 1 }
+            else -> 1
+        }
+        if (s % 7 == 0) f = minOf(MAX_FREEZES, f + 1)
+        return copy(streak = s, bestStreak = maxOf(bestStreak, s), lastDailyEpochDay = day, freezes = f)
     }
 
-    /** Streak as displayed today: it is broken if yesterday's daily was missed. */
+    /** Streak as displayed today: still alive while held freezes can cover the missed days. */
     fun liveStreak(today: LocalDate): Int {
         val last = lastDailyEpochDay ?: return 0
-        return if (today.toEpochDay() - last <= 1) streak else 0
+        return if (today.toEpochDay() - last - 1 <= freezes) streak else 0
+    }
+
+    fun dailyDone(today: LocalDate, tier: Int): Boolean = dailyDay == today.toEpochDay() && (dailyMask shr tier) and 1 == 1
+
+    fun withDailyTier(today: LocalDate, tier: Int): Progress {
+        val day = today.toEpochDay()
+        val mask = if (dailyDay == day) dailyMask else 0
+        return copy(dailyDay = day, dailyMask = mask or (1 shl tier))
     }
 
     fun toJson(): String = json.encodeToString(serializer(), this)
 
     companion object {
+        const val MAX_FREEZES = 2
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
         /** Parse exported progress. Rejects anything that is not a valid progress file. */
@@ -79,6 +104,7 @@ data class Progress(
             require(p.records.values.all { it.stars in 0..3 }) { "invalid star count" }
             require(p.streak >= 0 && p.bestStreak >= 0) { "invalid streak" }
             Rewards.validate(p.rewards)
+            require(p.freezes in 0..MAX_FREEZES && p.dailyMask in 0..7) { "invalid freezes/daily" }
             require(p.console.size <= 1_000) { "too many console records" }
             require(p.console.all { (k, v) -> k.matches(Regex("[a-z]{1,16}:\\d{1,3}")) && v.stars in 1..3 && v.bestMoves in 1..100_000 }) {
                 "invalid console record"
@@ -105,13 +131,14 @@ object Progression {
         return unsolvedBefore <= SKIPS
     }
 
+    /** World 0 (Basics) is an optional tutorial, so worlds 0 and 1 are always open. */
     fun worldUnlocked(worldPosition: Int, solvedInPreviousWorld: Int): Boolean =
-        worldPosition == 0 || solvedInPreviousWorld >= WORLD_UNLOCK
+        worldPosition <= 1 || solvedInPreviousWorld >= WORLD_UNLOCK
 
     /** Deterministic daily pick over the first two worlds (friendlier difficulty). */
-    fun dailyIndex(date: LocalDate, poolSize: Int): Int {
+    fun dailyIndex(date: LocalDate, poolSize: Int, tier: Int = 0): Int {
         require(poolSize > 0)
-        var x = date.toEpochDay() * 0x9E3779B97F4A7C15uL.toLong()
+        var x = (date.toEpochDay() * 3 + tier) * 0x9E3779B97F4A7C15uL.toLong()
         x = x xor (x ushr 31)
         x *= 0xBF58476D1CE4E5B9uL.toLong()
         x = x xor (x ushr 29)

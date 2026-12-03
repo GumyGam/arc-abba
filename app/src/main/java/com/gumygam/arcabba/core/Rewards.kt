@@ -23,7 +23,7 @@ data class RewardState(
 )
 
 sealed interface GameEvent {
-    data class PuzzleSolved(val stars: Int, val firstTime: Boolean, val daily: Boolean, val afterFail: Boolean) : GameEvent
+    data class PuzzleSolved(val stars: Int, val firstTime: Boolean, val daily: Boolean, val afterFail: Boolean, val bonus: Int = 0) : GameEvent
     data class ConsoleCleared(val stars: Int, val firstTime: Boolean) : GameEvent
 }
 
@@ -48,7 +48,8 @@ object Rewards {
     const val WINS_PER_CHEST = 5
     const val HINT_SIZE_COST = 15
     const val HINT_CELL_COST = 10
-    const val MAX_LEVEL_TITLES = 10
+    /** Bonus coins for today's easy / medium / hard daily puzzle (once each per day). */
+    val DAILY_BONUS = listOf(10, 15, 25)
 
     /** Wheel segments, clockwise from the top. One spin a day, free: there is no stake to lose. */
     val SPIN_PRIZES = listOf(10, 20, 15, 50, 10, 30, 15, 100)
@@ -85,7 +86,7 @@ object Rewards {
     }
 
     private fun basePay(e: GameEvent): Int = when (e) {
-        is GameEvent.PuzzleSolved -> if (e.firstTime) 10 + 5 * e.stars + (if (e.daily) 10 else 0) else 2
+        is GameEvent.PuzzleSolved -> (if (e.firstTime) 10 + 5 * e.stars else 2) + e.bonus
         is GameEvent.ConsoleCleared -> if (e.firstTime) 5 + 3 * e.stars else 1
     }
 

@@ -1,8 +1,8 @@
 # ARC-Abba
 
-**Find the rule. Paint the answer.**
+**The test they give the AI. Now it's your turn.**
 
-An Android puzzle game built from the ARC-AGI reasoning benchmark: 1,147 hand-made grid puzzles that are easy for people to reason about and famously hard for AI. Each puzzle shows a few input → output examples. Work out the hidden rule, then paint the output for the test input.
+An Android puzzle game made from the ARC-AGI benchmark, the reasoning test designed to measure AI: 1,147 hand-made grid puzzles with no words and no maths. Each puzzle shows a few input → output examples. Work out the hidden rule, then paint the output for the test input. Offline, no ads, no tracking, no accounts.
 
 <p>
   <img src="docs/screenshots/home_dark.png" width="200" alt="Home screen">
@@ -21,17 +21,21 @@ An Android puzzle game built from the ARC-AGI reasoning benchmark: 1,147 hand-ma
 
 - **Official ARC rules.** Each test output gets 3 tries and must match exactly, cell for cell, including its size.
 - **Stars.** 3 for a first-try solve, 2 if it took two tries, 1 otherwise. A puzzle solved after a fail earns at most 1 star.
-- **Four worlds**, opened in order. Solve 20 puzzles in a world to open the next one.
+- **Five worlds.** World 0 teaches the basics and is optional. From world 1 on, solve 20 puzzles in a world to open the next one.
 
 | World | Source | Puzzles |
 |---|---|---|
-| 1 · Warm-up grounds | ARC-AGI-1 training | 400 |
+| 0 · First steps | 14 taught puzzles, one simple idea each, with a one-line prompt (optional) | 14 |
+| 1 · Warm-up grounds | ARC-AGI-1 training | 386 |
 | 2 · The proving halls | ARC-AGI-1 evaluation | 399 |
 | 3 · Deep patterns | ARC-AGI-2 training (new puzzles only) | 234 |
 | 4 · The summit | ARC-AGI-2 evaluation | 114 |
 
 - **Skips.** Puzzles open in order, and you can leave up to 3 unsolved behind you.
-- **Daily puzzle and streaks.** A new daily puzzle from worlds 1 and 2 each day. Solve it on consecutive days to build your streak.
+- **Daily trio and streaks.** An easy, a medium and a hard puzzle every day, with bonus coins. Any win keeps your streak. Every 7 streak days earns a streak freeze (up to 2) that covers a missed day automatically.
+- **Symbols on colours.** Every colour also has a shape, so colour is never the only clue (Settings → Display). Long-press a palette colour to highlight it on every grid.
+- **Feel.** Each colour plays its own note as you paint; cells pop, fills ripple, and a solve sends a wave across the grid.
+- **Stats and sharing.** A stats page with a 5-week calendar, and a spoiler-free share text for daily results (through the Android share sheet; the app itself stays offline).
 - **Easier sizing (optional).** Settings → Puzzles → *Start the answer at the correct size* starts the answer grid at the expected rows × columns, so you only paint the cells. Off by default (official rules: you set the size).
 - **Tools.** Pencil (tap or drag), fill, colour picker, copy test input, clear, resize, undo and redo, and pinch-to-zoom with two fingers.
 - **Languages.** English and Hebrew (עברית), right-to-left in Hebrew. Settings → Language, or follow the phone. Puzzle grids are never mirrored.
@@ -104,6 +108,7 @@ Pushing a tag `vX.Y.Z` makes the **Release** workflow run the tests, build and s
 ## Credits and licenses
 
 - App code: MIT (see `LICENSE`).
+- Font: [Rubik](https://github.com/googlefonts/rubik), SIL Open Font License 1.1 (see `licenses/Rubik-OFL.txt`).
 - Puzzles: [ARC-AGI-1](https://github.com/fchollet/ARC-AGI) by François Chollet and [ARC-AGI-2](https://github.com/arcprize/ARC-AGI-2) by the ARC Prize Foundation, both Apache 2.0 (see `NOTICE` and `licenses/`).
 
 ARC-Abba is an unofficial fan project and is not affiliated with or endorsed by ARC Prize.

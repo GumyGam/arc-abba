@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.gumygam.arcabba.core.Progress
@@ -53,9 +55,11 @@ class ScreenshotTest {
 
     private fun homeState() = HomeState(
         totalSolved = 37, totalPuzzles = 1147, totalStars = 92, streak = 5, bestStreak = 9,
-        dailyLabel = "Wednesday, 2 December", dailyPreview = w1[42].train[0].input, dailyDone = false,
+        dailyLabel = "Wednesday, 2 December",
+        dailies = listOf(com.gumygam.arcabba.ui.screens.DailyView(w1[42].train[0].input, true),
+            com.gumygam.arcabba.ui.screens.DailyView(w1[300].train[0].input, false), com.gumygam.arcabba.ui.screens.DailyView(w3[10].train[0].input, false)),
         continueLabel = "World 2 · #18",
-        worlds = worldsInfo.mapIndexed { i, w -> WorldStatus(w, i, listOf(31, 6, 0, 0)[i], listOf(80, 12, 0, 0)[i], i < 2) },
+        worlds = worldsInfo.mapIndexed { i, w -> WorldStatus(w, i, listOf(14, 31, 6, 0, 0)[i], listOf(40, 80, 12, 0, 0)[i], i < 3) },
     )
 
     @Test fun homeDark() {
@@ -76,7 +80,7 @@ class ScreenshotTest {
                 else -> PuzzleRecord()
             }
         }
-        compose.setContent { ArcTheme(ThemeMode.DARK) { WorldScreen(WorldState(worldsInfo[0].id, worldsInfo[0].title, worldsInfo[0].subtitle, recs), {}, {}) } }
+        compose.setContent { ArcTheme(ThemeMode.DARK) { WorldScreen(WorldState(worldsInfo[1].id, worldsInfo[1].title, worldsInfo[1].subtitle, recs), {}, {}) } }
         compose.onRoot().captureRoboImage("$OUT/03_world_dark.png")
     }
 
@@ -101,8 +105,11 @@ class ScreenshotTest {
             s = s.submit().first
         }
         compose.setContent {
-            ArcTheme(ThemeMode.DARK) { PuzzleScreen("Daily puzzle", s, SubmitResult.Correct, 1, Finish(true, 3, "The proving halls", 6), noop) }
+            ArcTheme(ThemeMode.DARK) { PuzzleScreen("Daily puzzle", s, SubmitResult.Correct, 1, Finish(true, 3, "The proving halls", 6, coins = 55, bonuses = listOf("Mission done: Solve 2 puzzles"), shareText = "x"), noop) }
         }
+        compose.mainClock.advanceTimeBy(3000)
+        compose.onNodeWithText("Solved!").assertExists()
+        compose.onNodeWithText("Share").assertExists()
         captureScreenRoboImage("$OUT/06_solved_dialog.png")
     }
 
@@ -158,7 +165,36 @@ class ScreenshotTest {
             s = s.submit().first
         }
         compose.setContent { Hebrew { ArcTheme(ThemeMode.DARK) { PuzzleScreen("החידה היומית", s, SubmitResult.Correct, 1, Finish(true, 3, "אולמות המבחן", 6), noop) } } }
+        compose.mainClock.advanceTimeBy(3000)
         captureScreenRoboImage("$OUT/15_solved_hebrew.png")
+    }
+
+    // ---------------- v1.5
+    @Test fun statsScreen() {
+        val st = com.gumygam.arcabba.ui.screens.StatsState(51, 1147, 132, 31, 12, 5, 9, 1, 7, 60,
+            worldsInfo.mapIndexed { i, w -> com.gumygam.arcabba.ui.screens.WorldStat(w.id, w.title, w.subtitle, listOf(14, 31, 6, 0, 0)[i], w.count) },
+            List(35) { if (it % 4 == 0) 0 else (it * 7) % 5 })
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.screens.StatsScreen(st, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/40_stats.png")
+    }
+
+    @Test fun tutorialPuzzleWithPromptAndFocus() {
+        val w0 = PuzzleFormat.parseWorld(File(assets, "w0.json").readText())
+        compose.setContent { ArcTheme(ThemeMode.DARK) { PuzzleScreen("World 0 · #4", Session(w0[3]), null, 0, null, noop) } }
+        compose.onNodeWithText("The picture is flipped, like in a mirror.").assertExists()
+        captureScreenRoboImage("$OUT/41_tutorial_symbols.png")
+        compose.onNodeWithContentDescription("Red").performTouchInput { longClick() }
+        compose.waitForIdle()
+        captureScreenRoboImage("$OUT/42_focus_red.png")
+    }
+
+    @Test fun noSymbols() {
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(com.gumygam.arcabba.ui.components.LocalGridStyle provides com.gumygam.arcabba.ui.components.GridStyle(symbols = false)) {
+                ArcTheme(ThemeMode.LIGHT) { PuzzleScreen("World 1 · #6", Session(w1[5]), null, 0, null, noop) }
+            }
+        }
+        captureScreenRoboImage("$OUT/43_no_symbols_light.png")
     }
 
     // ---------------- rewards
@@ -269,16 +305,18 @@ class AppFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun solveFirstPuzzleEndToEnd() {
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Warm-up grounds").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Warm-up grounds").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Puzzle 1, open").fetchSemanticsNodes().isNotEmpty() }
-        captureScreenRoboImage("$OUT/10_flow_world.png")
-        compose.onNodeWithContentDescription("Puzzle 1, open").performClick()
+        // A new player's Continue button leads into World 0 (Basics), puzzle 1.
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Continue", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("World 0 · #1", substring = true).assertExists()
+        captureScreenRoboImage("$OUT/10_flow_home.png")
+        compose.onNodeWithText("Continue", substring = true).performClick()
         compose.waitForIdle()
+        val w0 = PuzzleFormat.parseWorld(File(assets, "w0.json").readText())
+        compose.onNodeWithText("Each colour turns into another colour.").assertExists()
 
         // Paint the exact answer through the real UI: fill with colour 0 first, then cell by cell.
-        val answer = w1[0].test[0].output
-        val input = w1[0].test[0].input
+        val answer = w0[0].test[0].output
+        val input = w0[0].test[0].input
         val act = compose.activity
         // Set the answer size with the real stepper buttons.
         repeat(maxOf(0, input.rows - answer.rows)) { compose.onNodeWithContentDescription("Fewer rows").performClick() }
@@ -335,8 +373,10 @@ class RewardsFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun spinOnceFromHome() {
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Spin ready").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Spin ready").performClick()
+        // A brand-new player does not see missions/spin on Home yet; the coin chip opens Rewards.
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("0 coins").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(compose.onAllNodesWithText("Spin ready").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithContentDescription("0 coins").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Spin").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Spin").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("You won", substring = true).fetchSemanticsNodes().isNotEmpty() }

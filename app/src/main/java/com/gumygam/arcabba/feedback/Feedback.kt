@@ -1,5 +1,8 @@
 package com.gumygam.arcabba.feedback
 
+import java.util.concurrent.TimeUnit
+import android.media.AudioManager
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -22,7 +25,7 @@ class Feedback {
     var hapticsOn = true
 
     private val rate = 44_100
-    private val exec = Executors.newSingleThreadExecutor()
+    private val exec = Executors.newScheduledThreadPool(2)
     private val clips: Map<Cue, ShortArray> by lazy {
         mapOf(
             Cue.TAP to tone(listOf(880.0), 0.035, 0.18),
@@ -49,10 +52,34 @@ class Feedback {
         return out
     }
 
+    /** One pentatonic note per ARC colour (C major pentatonic over two octaves): painting makes little melodies. */
+    private val notes: List<ShortArray> by lazy {
+        listOf(261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0).map { f ->
+            val n = (0.2 * rate).toInt()
+            ShortArray(n) { i ->
+                val t = i.toDouble() / rate
+                val env = minOf(1.0, i / 220.0) * exp(-5.0 * t / 0.2)
+                ((sin(2 * PI * f * t) + 0.25 * sin(4 * PI * f * t)) * env * 0.2 * Short.MAX_VALUE / 1.25).toInt().toShort()
+            }
+        }
+    }
+
     fun play(cue: Cue, view: View?) {
         if (hapticsOn && view != null) haptic(cue, view)
+        clips[cue]?.let { sound(it, view) }
+    }
+
+    /** Paint feedback: a light tick plus the colour's note. */
+    fun note(colour: Int, view: View?) {
+        if (hapticsOn && view != null) haptic(Cue.PAINT, view)
+        sound(notes[colour.coerceIn(0, 9)], view)
+    }
+
+    private fun sound(pcm: ShortArray, view: View?) {
         if (!soundOn) return
-        val pcm = clips[cue] ?: return
+        // Stay quiet when the phone is on silent or vibrate.
+        val am = view?.context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        if (am != null && am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         exec.execute {
             runCatching {
                 val track = AudioTrack.Builder()
@@ -70,8 +97,8 @@ class Feedback {
                     .build()
                 track.write(pcm, 0, pcm.size)
                 track.play()
-                Thread.sleep((pcm.size * 1000L / rate) + 30)
-                track.release()
+                // Release later without blocking the next sound, so fast strokes overlap like a melody.
+                exec.schedule({ runCatching { track.release() } }, pcm.size * 1000L / rate + 60, TimeUnit.MILLISECONDS)
             }
         }
     }

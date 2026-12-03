@@ -2,10 +2,16 @@
  "version": 1,
  "worlds": [
   {
+   "id": "w0",
+   "title": "Basics",
+   "subtitle": "First steps",
+   "count": 14
+  },
+  {
    "id": "w1",
    "title": "ARC-1 Training",
    "subtitle": "Warm-up grounds",
-   "count": 400
+   "count": 386
   },
   {
    "id": "w2",

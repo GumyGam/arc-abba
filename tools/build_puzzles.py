@@ -61,6 +61,54 @@ def difficulty(task):
     )
 
 
+# ---- World 0 ("Basics"): tasks whose rule is one simple, nameable idea, found by checking every pair.
+def _flip_h(g): return [r[::-1] for r in g]
+def _flip_v(g): return g[::-1]
+def _rot(g): return [list(r) for r in zip(*g[::-1])]
+def _transpose(g): return [list(r) for r in zip(*g)]
+
+
+def _scaled(g, k): return [[c for c in r for _ in range(k)] for r in g for _ in range(k)]
+def _tiled(g, a, b): return [r * b for r in g] * a
+
+
+def tutorial_family(task):
+    pairs = [(p["input"], p["output"]) for p in task["train"] + task["test"]]
+    def every(f): return all(f(i) == o for i, o in pairs)
+    if any(i == o for i, o in pairs):
+        return None
+    if every(_flip_h) or every(_flip_v):
+        return "mirror"
+    r1 = _rot
+    if every(r1) or every(lambda g: r1(r1(g))) or every(lambda g: r1(r1(r1(g)))) or every(_transpose):
+        return "rotate"
+    for k in (2, 3, 4):
+        if every(lambda g: _scaled(g, k)):
+            return "scale"
+    for a, b in ((1, 2), (2, 1), (2, 2), (1, 3), (3, 1), (3, 3)):
+        if every(lambda g: _tiled(g, a, b)):
+            return "tile"
+    for f in (lambda g: [r + r[::-1] for r in g], lambda g: [r[::-1] + r for r in g],
+              lambda g: g + g[::-1], lambda g: g[::-1] + g):
+        if every(f):
+            return "reflect"
+    if all(len(i) == len(o) and len(i[0]) == len(o[0]) for i, o in pairs):
+        m = {}
+        ok = True
+        for i, o in pairs:
+            for ri, ro in zip(i, o):
+                for a, b in zip(ri, ro):
+                    if m.setdefault(a, b) != b:
+                        ok = False
+        if ok and any(a != b for a, b in m.items()):
+            return "recolor"
+    return None
+
+
+TUTORIAL_ORDER = ["recolor", "mirror", "rotate", "scale", "tile", "reflect"]
+TUTORIAL_PER_FAMILY = 3
+
+
 def load_dir(path):
     tasks = []
     for name in sorted(os.listdir(path)):
@@ -72,7 +120,19 @@ def load_dir(path):
 
 def main():
     arc1, arc2, out = sys.argv[1:4]
+    # pick the tutorial set: the easiest few tasks of each simple family
+    fam = {}
+    for tid, task in load_dir(os.path.join(arc1, "data/training")):
+        f = tutorial_family(task)
+        if f:
+            fam.setdefault(f, []).append((difficulty(task), tid))
+    tutorial = {}
+    for f in TUTORIAL_ORDER:
+        for _, tid in sorted(fam.get(f, []))[:TUTORIAL_PER_FAMILY]:
+            tutorial[tid] = f
+    print("tutorial families:", {f: len(v) for f, v in fam.items()}, "->", len(tutorial), "puzzles")
     sources = [
+        ("w0", "Basics", "First steps", os.path.join(arc1, "data/training")),
         ("w1", "ARC-1 Training", "Warm-up grounds", os.path.join(arc1, "data/training")),
         ("w2", "ARC-1 Evaluation", "The proving halls", os.path.join(arc1, "data/evaluation")),
         ("w3", "ARC-2 Training", "Deep patterns", os.path.join(arc2, "data/training")),
@@ -84,6 +144,8 @@ def main():
     for wid, title, subtitle, path in sources:
         puzzles = []
         for tid, task in load_dir(path):
+            if wid == "w0" and tid not in tutorial:
+                continue
             h = content_hash(task)
             if tid in seen_ids or h in seen_hashes:
                 continue
@@ -92,12 +154,16 @@ def main():
             puzzles.append(
                 {
                     "id": tid,
+                    **({"f": tutorial[tid]} if wid == "w0" else {}),
                     "d": difficulty(task),
                     "train": [[enc(p["input"]), enc(p["output"])] for p in task["train"]],
                     "test": [[enc(p["input"]), enc(p["output"])] for p in task["test"]],
                 }
             )
-        puzzles.sort(key=lambda p: (p["d"], p["id"]))
+        if wid == "w0":
+            puzzles.sort(key=lambda p: (TUTORIAL_ORDER.index(p["f"]), p["d"], p["id"]))
+        else:
+            puzzles.sort(key=lambda p: (p["d"], p["id"]))
         with open(os.path.join(out, f"{wid}.json"), "w") as f:
             json.dump({"world": wid, "puzzles": puzzles}, f, separators=(",", ":"))
         index["worlds"].append(

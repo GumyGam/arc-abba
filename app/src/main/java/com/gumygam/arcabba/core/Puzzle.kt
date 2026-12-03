@@ -12,6 +12,8 @@ data class Puzzle(
     val difficulty: Double,
     val train: List<Example>,
     val test: List<Example>,
+    /** World 0 only: the simple idea this puzzle teaches (shown as a one-line prompt). */
+    val family: String? = null,
 )
 
 @Serializable
@@ -21,7 +23,7 @@ data class WorldInfo(val id: String, val title: String, val subtitle: String, va
 private data class IndexFile(val version: Int, val worlds: List<WorldInfo>)
 
 @Serializable
-private data class RawPuzzle(val id: String, val d: Double, val train: List<List<String>>, val test: List<List<String>>)
+private data class RawPuzzle(val id: String, val d: Double, val train: List<List<String>>, val test: List<List<String>>, val f: String? = null)
 
 @Serializable
 private data class WorldFile(val world: String, val puzzles: List<RawPuzzle>)
@@ -42,6 +44,7 @@ object PuzzleFormat {
                 difficulty = p.d,
                 train = p.train.map { Example(Grid.decode(it[0]), Grid.decode(it[1])) },
                 test = p.test.map { Example(Grid.decode(it[0]), Grid.decode(it[1])) },
+                family = p.f,
             )
         }
     }
