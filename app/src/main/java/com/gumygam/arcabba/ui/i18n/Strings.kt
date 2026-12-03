@@ -146,6 +146,45 @@ abstract class Strings {
     abstract val keysHeld: String
     abstract val targetPicture: String
     abstract val consoleScreen: String
+
+    // rewards
+    abstract val rewards: String
+    abstract fun coins(n: Int): String
+    abstract fun plusCoins(n: Int): String
+    abstract fun playerLevel(n: Int): String
+    abstract val levelTitles: List<String>
+    fun levelTitle(level: Int): String = levelTitles[(level - 1).coerceIn(0, levelTitles.lastIndex)]
+    abstract fun xpProgress(have: Int, need: Int): String
+    abstract val dailySpin: String
+    abstract val spin: String
+    abstract val spinReady: String
+    abstract val spinUsed: String
+    abstract fun spinWon(n: Int): String
+    abstract val chests: String
+    abstract fun chestsReady(n: Int): String
+    abstract val openChest: String
+    abstract fun chestProgress(left: Int): String
+    abstract fun chestWon(n: Int): String
+    abstract val missions: String
+    abstract fun missionsCount(done: Int, total: Int): String
+    abstract fun missionText(id: String): String
+    abstract val missionsBonus: String
+    abstract val achievements: String
+    abstract fun achievementName(id: String): String
+    abstract fun achievementDesc(id: String): String
+    abstract val secretAchievement: String
+    abstract val secretDesc: String
+    abstract fun achievementUnlocked(name: String): String
+    abstract fun missionDone(text: String): String
+    abstract val chestEarned: String
+    abstract fun levelUp(n: Int): String
+    abstract val hints: String
+    abstract fun hintSize(cost: Int): String
+    abstract fun hintCell(cost: Int): String
+    abstract val hintNote: String
+    abstract val hintNothing: String
+    abstract val notEnoughCoins: String
+    abstract val secretFound: String
 }
 
 object En : Strings() {
@@ -283,6 +322,73 @@ object En : Strings() {
     override val keysHeld = "Keys held"
     override val targetPicture = "Target picture"
     override val consoleScreen = "Game screen"
+
+    override val rewards = "Rewards"
+    override fun coins(n: Int) = "$n ${if (n == 1) "coin" else "coins"}"
+    override fun plusCoins(n: Int) = "+${coins(n)}"
+    override fun playerLevel(n: Int) = "Level $n"
+    override val levelTitles = listOf("Newcomer", "Apprentice", "Solver", "Pattern Finder", "Rule Breaker",
+        "Strategist", "Expert", "Master", "Grandmaster", "Legend")
+    override fun xpProgress(have: Int, need: Int) = "$have/$need XP"
+    override val dailySpin = "Daily spin"
+    override val spin = "Spin"
+    override val spinReady = "Spin ready"
+    override val spinUsed = "Come back tomorrow for another spin."
+    override fun spinWon(n: Int) = "You won ${coins(n)}!"
+    override val chests = "Chests"
+    override fun chestsReady(n: Int) = if (n == 1) "1 chest ready" else "$n chests ready"
+    override val openChest = "Open a chest"
+    override fun chestProgress(left: Int) = "A new chest every 5 wins · ${if (left == 1) "1 win" else "$left wins"} to go"
+    override fun chestWon(n: Int) = "The chest had ${coins(n)}!"
+    override val missions = "Daily missions"
+    override fun missionsCount(done: Int, total: Int) = "$done/$total missions"
+    override fun missionText(id: String) = when (id) {
+        "solve2" -> "Solve 2 puzzles"
+        "star3" -> "Solve a puzzle with 3 stars"
+        "daily" -> "Solve the daily puzzle"
+        "console3" -> "Clear 3 Console levels"
+        "console_star3" -> "Clear a Console level with 3 stars"
+        "stars6" -> "Earn 6 stars"
+        else -> id
+    }
+    override val missionsBonus = "Finish all three for a bonus chest."
+    override val achievements = "Achievements"
+    override fun achievementName(id: String) = when (id) {
+        "first_solve" -> "First light"; "solve_10" -> "Getting warm"; "solve_50" -> "Pattern hunter"
+        "solve_100" -> "Century"; "solve_500" -> "Unstoppable"; "stars_100" -> "Star collector"; "stars_500" -> "Galaxy"
+        "streak_3" -> "Habit"; "streak_7" -> "Full week"; "streak_30" -> "Month of logic"
+        "console_first" -> "Power on"; "console_game" -> "Cartridge complete"; "console_all" -> "Console champion"
+        "console_perfect" -> "Flawless"; "level_5" -> "Rising"; "level_10" -> "Legendary"; "coins_1000" -> "Treasure"
+        "missions_day" -> "Mission control"; "spinner" -> "Round and round"
+        "lucky" -> "Jackpot"; "konami" -> "Old school"; "comeback" -> "Comeback"
+        else -> id
+    }
+    override fun achievementDesc(id: String) = when (id) {
+        "first_solve" -> "Solve your first puzzle"; "solve_10" -> "Solve 10 puzzles"; "solve_50" -> "Solve 50 puzzles"
+        "solve_100" -> "Solve 100 puzzles"; "solve_500" -> "Solve 500 puzzles"
+        "stars_100" -> "Earn 100 puzzle stars"; "stars_500" -> "Earn 500 puzzle stars"
+        "streak_3" -> "Reach a 3-day daily streak"; "streak_7" -> "Reach a 7-day daily streak"; "streak_30" -> "Reach a 30-day daily streak"
+        "console_first" -> "Clear a Console level"; "console_game" -> "Clear all 12 levels of one game"
+        "console_all" -> "Clear all 60 Console levels"; "console_perfect" -> "Get all 36 stars in one game"
+        "level_5" -> "Reach level 5"; "level_10" -> "Reach level 10"; "coins_1000" -> "Hold 1,000 coins"
+        "missions_day" -> "Finish all three daily missions"; "spinner" -> "Use the daily spin"
+        "lucky" -> "Hit 100 on the daily spin"; "konami" -> "Enter the classic code on the D-pad"
+        "comeback" -> "Solve a puzzle after failing it"
+        else -> ""
+    }
+    override val secretAchievement = "Secret"
+    override val secretDesc = "Keep playing to find it."
+    override fun achievementUnlocked(name: String) = "Achievement: $name"
+    override fun missionDone(text: String) = "Mission done: $text"
+    override val chestEarned = "Chest earned!"
+    override fun levelUp(n: Int) = "Level up! Level $n"
+    override val hints = "Hints"
+    override fun hintSize(cost: Int) = "Show the answer size · $cost"
+    override fun hintCell(cost: Int) = "Reveal one cell · $cost"
+    override val hintNote = "Using a hint limits this puzzle to 2 stars."
+    override val hintNothing = "Nothing to reveal right now."
+    override val notEnoughCoins = "Not enough coins"
+    override val secretFound = "Secret found!"
 }
 
 object He : Strings() {
@@ -436,6 +542,74 @@ object He : Strings() {
     override val keysHeld = "מפתחות שנאספו"
     override val targetPicture = "התמונה הנדרשת"
     override val consoleScreen = "מסך המשחק"
+
+    override val rewards = "פרסים"
+    override fun coins(n: Int) = if (n == 1) "מטבע אחד" else "$n מטבעות"
+    override fun plusCoins(n: Int) = "+${coins(n)}"
+    override fun playerLevel(n: Int) = "רמה $n"
+    override val levelTitles = listOf("התחלה", "התלמדות", "פתרון", "זיהוי דפוסים", "פיצוח חוקים",
+        "אסטרטגיה", "מומחיות", "אומנות", "רב-אומנות", "אגדה")
+    override fun xpProgress(have: Int, need: Int) = "$have/$need נק׳ ניסיון"
+    override val dailySpin = "הסיבוב היומי"
+    override val spin = "סיבוב"
+    override val spinReady = "הסיבוב מוכן"
+    override val spinUsed = "הסיבוב הבא יהיה זמין מחר."
+    override fun spinWon(n: Int) = "זכייה: ${coins(n)}!"
+    override val chests = "תיבות"
+    override fun chestsReady(n: Int) = if (n == 1) "תיבה אחת מחכה" else "$n תיבות מחכות"
+    override val openChest = "פתיחת תיבה"
+    override fun chestProgress(left: Int) =
+        "תיבה חדשה בכל 5 ניצחונות · ${if (left == 1) "נותר ניצחון אחד" else "נותרו $left ניצחונות"}"
+    override fun chestWon(n: Int) = if (n == 1) "בתיבה היה מטבע אחד!" else "בתיבה היו $n מטבעות!"
+    override val missions = "משימות יומיות"
+    override fun missionsCount(done: Int, total: Int) = "$done/$total משימות"
+    override fun missionText(id: String) = when (id) {
+        "solve2" -> "לפתור 2 חידות"
+        "star3" -> "לפתור חידה עם 3 כוכבים"
+        "daily" -> "לפתור את החידה היומית"
+        "console3" -> "להשלים 3 שלבים בקונסולה"
+        "console_star3" -> "להשלים שלב בקונסולה עם 3 כוכבים"
+        "stars6" -> "לצבור 6 כוכבים"
+        else -> id
+    }
+    override val missionsBonus = "השלמת שלוש המשימות מזכה בתיבת בונוס."
+    override val achievements = "הישגים"
+    override fun achievementName(id: String) = when (id) {
+        "first_solve" -> "אור ראשון"; "solve_10" -> "חימום"; "solve_50" -> "ציד דפוסים"
+        "solve_100" -> "מאה"; "solve_500" -> "בלי עצירה"; "stars_100" -> "אוסף כוכבים"; "stars_500" -> "גלקסיה"
+        "streak_3" -> "הרגל"; "streak_7" -> "שבוע שלם"; "streak_30" -> "חודש של היגיון"
+        "console_first" -> "הדלקה"; "console_game" -> "משחק שלם"; "console_all" -> "אליפות הקונסולה"
+        "console_perfect" -> "בלי רבב"; "level_5" -> "בעלייה"; "level_10" -> "אגדה חיה"; "coins_1000" -> "אוצר"
+        "missions_day" -> "כל המשימות"; "spinner" -> "סחור סחור"
+        "lucky" -> "ג׳קפוט"; "konami" -> "אולד סקול"; "comeback" -> "קאמבק"
+        else -> id
+    }
+    override fun achievementDesc(id: String) = when (id) {
+        "first_solve" -> "פתרון החידה הראשונה"; "solve_10" -> "פתרון 10 חידות"; "solve_50" -> "פתרון 50 חידות"
+        "solve_100" -> "פתרון 100 חידות"; "solve_500" -> "פתרון 500 חידות"
+        "stars_100" -> "צבירת 100 כוכבים בחידות"; "stars_500" -> "צבירת 500 כוכבים בחידות"
+        "streak_3" -> "רצף יומי של 3 ימים"; "streak_7" -> "רצף יומי של 7 ימים"; "streak_30" -> "רצף יומי של 30 ימים"
+        "console_first" -> "השלמת שלב בקונסולה"; "console_game" -> "השלמת כל 12 השלבים במשחק אחד"
+        "console_all" -> "השלמת כל 60 השלבים בקונסולה"; "console_perfect" -> "צבירת כל 36 הכוכבים במשחק אחד"
+        "level_5" -> "הגעה לרמה 5"; "level_10" -> "הגעה לרמה 10"; "coins_1000" -> "החזקת 1,000 מטבעות"
+        "missions_day" -> "השלמת שלוש המשימות היומיות"; "spinner" -> "שימוש בסיבוב היומי"
+        "lucky" -> "זכייה ב-100 בסיבוב היומי"; "konami" -> "הקשת הקוד הקלאסי בכפתורי הכיוון"
+        "comeback" -> "פתרון חידה אחרי כישלון"
+        else -> ""
+    }
+    override val secretAchievement = "הישג סודי"
+    override val secretDesc = "ממשיכים לשחק כדי לגלות."
+    override fun achievementUnlocked(name: String) = "הישג חדש: $name"
+    override fun missionDone(text: String) = "משימה הושלמה: $text"
+    override val chestEarned = "התקבלה תיבה!"
+    override fun levelUp(n: Int) = "עלייה לרמה $n!"
+    override val hints = "רמזים"
+    override fun hintSize(cost: Int) = "גילוי גודל התשובה · $cost"
+    override fun hintCell(cost: Int) = "גילוי משבצת אחת · $cost"
+    override val hintNote = "שימוש ברמז מגביל את החידה ל-2 כוכבים."
+    override val hintNothing = "אין כרגע מה לגלות."
+    override val notEnoughCoins = "אין מספיק מטבעות"
+    override val secretFound = "התגלה סוד!"
 }
 
 /** SYSTEM follows the phone: Hebrew if the device language is Hebrew (reported as "iw" or "he"), else English. */
@@ -446,3 +620,11 @@ fun stringsFor(lang: AppLanguage, deviceLocale: Locale = Locale.getDefault()): S
 }
 
 val LocalStrings = staticCompositionLocalOf<Strings> { En }
+
+/** Human-readable lines for what a win/spin/chest gave beyond coins (achievements, missions, chests, level up). */
+fun Strings.rewardLines(sum: com.gumygam.arcabba.core.RewardSummary): List<String> = buildList {
+    sum.levelUp?.let { add(levelUp(it)) }
+    sum.missions.forEach { add(missionDone(missionText(it))) }
+    sum.achievements.forEach { add(achievementUnlocked(achievementName(it))) }
+    repeat(sum.chests) { add(chestEarned) }
+}

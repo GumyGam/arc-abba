@@ -1,5 +1,6 @@
 package com.gumygam.arcabba.ui.console
 
+import com.gumygam.arcabba.ui.rewards.RewardLines
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -198,7 +199,7 @@ data class PlayState(
     val cleared: ConsoleClear?,
 )
 
-data class ConsoleClear(val stars: Int, val moves: Int, val par: Int, val hasNext: Boolean)
+data class ConsoleClear(val stars: Int, val moves: Int, val par: Int, val hasNext: Boolean, val coins: Int = 0, val bonuses: List<String> = emptyList())
 
 class PlayActions(
     val onDir: (Dir) -> Unit,
@@ -288,6 +289,8 @@ private fun ClearedDialog(c: ConsoleClear, actions: PlayActions) {
                 Stars(c.stars, 34.dp)
                 Spacer(Modifier.height(8.dp))
                 Text(s.clearedIn(c.moves, c.par), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(6.dp))
+                RewardLines(c.coins, c.bonuses)
                 Spacer(Modifier.height(18.dp))
                 if (c.hasNext) {
                     Button(onClick = actions.onNext, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {

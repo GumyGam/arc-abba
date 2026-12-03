@@ -4,7 +4,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.gumygam.arcabba.core.GameEvent
 import com.gumygam.arcabba.core.Progress
+import com.gumygam.arcabba.core.RewardSummary
+import com.gumygam.arcabba.core.Rewards
+import com.gumygam.arcabba.core.SpinResult
 import com.gumygam.arcabba.core.Progression
 import com.gumygam.arcabba.core.Puzzle
 import com.gumygam.arcabba.core.Rules
@@ -26,7 +30,7 @@ import java.time.LocalDate
 
 data class WorldStatus(val info: WorldInfo, val position: Int, val solved: Int, val stars: Int, val unlocked: Boolean)
 
-data class SolveOutcome(val stars: Int, val newlyUnlockedWorld: WorldInfo?, val dailyStreak: Int?)
+data class SolveOutcome(val stars: Int, val newlyUnlockedWorld: WorldInfo?, val dailyStreak: Int?, val rewards: RewardSummary = RewardSummary())
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val repo = PuzzleRepository(app)
@@ -94,10 +98,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         var next = before
         var stars = 0
         var streak: Int? = null
+        var summary = RewardSummary()
         if (session.allSolved) {
-            stars = Rules.stars(session.attempts, retriedAfterFail = rec.failedOnce && !rec.solved)
+            val afterFail = rec.failedOnce && !rec.solved
+            stars = Rules.stars(session.attempts, retriedAfterFail = afterFail)
+            if (session.hintsUsed > 0) stars = minOf(stars, 2) // a hint caps the puzzle at 2 stars
             next = next.withSolved(session.puzzle.id, stars, today)
             if (isDaily) { next = next.withDailySolved(today); streak = next.streak }
+            val (np, sum) = Rewards.onEvent(next, GameEvent.PuzzleSolved(stars, firstTime = !rec.solved, daily = isDaily, afterFail = afterFail), today)
+            next = np
+            summary = sum
         } else {
             next = next.withFailed(session.puzzle.id)
         }
@@ -105,7 +115,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val newWorlds = worldStatuses(next)
         val unlocked = newWorlds.firstOrNull { nw -> nw.unlocked && oldWorlds.none { it.info.id == nw.info.id && it.unlocked } }
         commit(next)
-        return SolveOutcome(stars, unlocked?.info, streak)
+        return SolveOutcome(stars, unlocked?.info, streak, summary)
     }
 
     private fun commit(p: Progress) {
@@ -152,11 +162,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         (0 until 12).map { p.consoleRecord(gameId, it) }
 
     /** Save a cleared console level; returns the stars earned this time. */
-    fun finishConsole(gameId: String, level: Int, moves: Int, par: Int): Int {
+    fun finishConsole(gameId: String, level: Int, moves: Int, par: Int): Pair<Int, RewardSummary> {
         val stars = com.gumygam.arcabba.core.console.Scoring.stars(moves, par)
-        commit(_progress.value.withConsole(gameId, level, moves, stars))
-        return stars
+        val before = _progress.value
+        val first = before.consoleRecord(gameId, level) == null
+        val (next, sum) = Rewards.onEvent(before.withConsole(gameId, level, moves, stars), GameEvent.ConsoleCleared(stars, first), today())
+        commit(next)
+        return stars to sum
     }
+
+    /** Free daily spin; null when already used today. */
+    fun spin(): Pair<SpinResult, RewardSummary>? =
+        Rewards.spin(_progress.value, today(), kotlin.random.Random.Default)?.let { (p, res, sum) -> commit(p); res to sum }
+
+    fun openChest(): Pair<Int, RewardSummary>? =
+        Rewards.openChest(_progress.value, kotlin.random.Random.Default)?.let { (p, prize, sum) -> commit(p); prize to sum }
+
+    fun unlockSecret(id: String): RewardSummary? = Rewards.unlockSecret(_progress.value, id)?.let { (p, sum) -> commit(p); sum }
+
+    /** Pay for a hint; false when there are not enough coins. */
+    fun spend(cost: Int): Boolean = Rewards.spend(_progress.value, cost)?.let { commit(it); true } ?: false
 
     companion object { const val MAX_IMPORT_BYTES = 1_000_000 }
 }

@@ -1,5 +1,7 @@
 package com.gumygam.arcabba.ui.screens
 
+import com.gumygam.arcabba.ui.rewards.LevelRow
+import com.gumygam.arcabba.ui.rewards.CoinChip
 import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -65,6 +67,13 @@ data class HomeState(
     val worlds: List<WorldStatus>,
     val consoleStars: Int = 0,
     val consoleMaxStars: Int = 180,
+    val coins: Int = 0,
+    val level: Int = 1,
+    val xpInLevel: Int = 0,
+    val xpForNext: Int = 40,
+    val missionsDone: Int = 0,
+    val spinReady: Boolean = false,
+    val chests: Int = 0,
 )
 
 @Composable
@@ -75,6 +84,7 @@ fun HomeScreen(
     onWorld: (String) -> Unit,
     onSettings: () -> Unit,
     onConsole: () -> Unit = {},
+    onRewards: () -> Unit = {},
 ) {
     val s = LocalStrings.current
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -84,7 +94,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item { Header(onSettings) }
+        item { Header(onSettings, state.coins, onRewards) }
         item { StatsRow(state) }
         item { DailyCard(state, onDaily) }
         if (state.continueLabel != null) item {
@@ -98,6 +108,7 @@ fun HomeScreen(
                 Text(s.continueTo(state.continueLabel), style = MaterialTheme.typography.labelLarge)
             }
         }
+        item { RewardsCard(state, onRewards) }
         item { ConsoleCard(state, onConsole) }
         item {
             Text(
@@ -115,7 +126,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Header(onSettings: () -> Unit) {
+private fun Header(onSettings: () -> Unit, coins: Int, onRewards: () -> Unit) {
     val s = LocalStrings.current
     Row(Modifier.fillMaxWidth().widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo()
@@ -128,6 +139,7 @@ private fun Header(onSettings: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        CoinChip(coins, Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onRewards))
         IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, s.settings) }
     }
 }
@@ -271,4 +283,39 @@ private fun ConsoleCard(state: HomeState, onConsole: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun RewardsCard(state: HomeState, onRewards: () -> Unit) {
+    val s = LocalStrings.current
+    Card(
+        modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onRewards),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            LevelRow(state.level, state.xpInLevel, state.xpForNext)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill(s.missionsCount(state.missionsDone, 3), highlight = false)
+                if (state.spinReady) Pill(s.spinReady, highlight = true)
+                if (state.chests > 0) Pill(s.chestsReady(state.chests), highlight = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Pill(text: String, highlight: Boolean) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (highlight) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(50))
+            .background(if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    )
 }

@@ -59,6 +59,17 @@ with the app's own rules and asserts its par. No code, levels, art or names were
 games or from any commercial puzzle product; only common, generic game mechanics (grid movement, pushing,
 sliding blocks) are used.
 
+## Rewards
+
+Everything is earned by playing. Nothing can be bought, and nothing is ever wagered.
+
+- **Coins and levels.** Solving puzzles and clearing Console levels pays coins and XP; ten level titles from Newcomer to Legend.
+- **Daily missions.** Three small goals a day, 30 coins each, plus a bonus chest for finishing all three.
+- **Daily spin.** One free spin of the prize wheel per day. There is no stake, so a spin can only win.
+- **Chests.** One every 5 wins, with a random coin prize.
+- **Achievements.** 22 badges, three of them secret.
+- **Hints.** Spend coins to show the answer size (15) or reveal one cell (10). Using a hint limits that puzzle to 2 stars.
+
 ## Privacy
 
 ARC-Abba has **no internet permission**. Progress is stored only on the phone and is excluded from cloud backup. Export and Import in Settings move it between devices as a JSON file.

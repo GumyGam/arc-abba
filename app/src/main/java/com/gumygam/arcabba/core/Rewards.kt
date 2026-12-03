@@ -1,0 +1,209 @@
+package com.gumygam.arcabba.core
+
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+/**
+ * The reward loop: coins, XP levels, daily missions, achievements, a free daily spin and chests.
+ * Everything is earned by playing. Nothing is wagered and nothing can be bought.
+ */
+@Serializable
+data class RewardState(
+    val coins: Int = 0,
+    val xp: Int = 0,
+    val achievements: Set<String> = emptySet(),
+    val missionDay: Long? = null,
+    val missionProgress: Map<String, Int> = emptyMap(),
+    val lastSpinDay: Long? = null,
+    /** Wins since the last chest (a chest every [Rewards.WINS_PER_CHEST]). */
+    val chestProgress: Int = 0,
+    val chests: Int = 0,
+)
+
+sealed interface GameEvent {
+    data class PuzzleSolved(val stars: Int, val firstTime: Boolean, val daily: Boolean, val afterFail: Boolean) : GameEvent
+    data class ConsoleCleared(val stars: Int, val firstTime: Boolean) : GameEvent
+}
+
+data class Mission(val id: String, val target: Int, val reward: Int = Rewards.MISSION_REWARD)
+
+data class Achievement(val id: String, val secret: Boolean = false)
+
+/** What one event (or spin, chest, secret) gave the player, for the result screens. */
+data class RewardSummary(
+    val coins: Int = 0,
+    val achievements: List<String> = emptyList(),
+    val missions: List<String> = emptyList(),
+    val chests: Int = 0,
+    val levelUp: Int? = null,
+)
+
+data class SpinResult(val segment: Int, val prize: Int)
+
+object Rewards {
+    const val MISSION_REWARD = 30
+    const val ACHIEVEMENT_REWARD = 25
+    const val WINS_PER_CHEST = 5
+    const val HINT_SIZE_COST = 15
+    const val HINT_CELL_COST = 10
+    const val MAX_LEVEL_TITLES = 10
+
+    /** Wheel segments, clockwise from the top. One spin a day, free: there is no stake to lose. */
+    val SPIN_PRIZES = listOf(10, 20, 15, 50, 10, 30, 15, 100)
+
+    val MISSION_POOL = listOf(
+        Mission("solve2", 2), Mission("star3", 1), Mission("daily", 1),
+        Mission("console3", 3), Mission("console_star3", 1), Mission("stars6", 6),
+    )
+
+    val ACHIEVEMENTS = listOf(
+        Achievement("first_solve"), Achievement("solve_10"), Achievement("solve_50"), Achievement("solve_100"),
+        Achievement("solve_500"), Achievement("stars_100"), Achievement("stars_500"),
+        Achievement("streak_3"), Achievement("streak_7"), Achievement("streak_30"),
+        Achievement("console_first"), Achievement("console_game"), Achievement("console_all"), Achievement("console_perfect"),
+        Achievement("level_5"), Achievement("level_10"), Achievement("coins_1000"),
+        Achievement("missions_day"), Achievement("spinner"),
+        Achievement("lucky", secret = true), Achievement("konami", secret = true), Achievement("comeback", secret = true),
+    )
+    private val SECRET_IDS = setOf("konami")
+
+    // ---- levels: level L starts at 40 * (L-1)^2 XP
+    fun level(xp: Int): Int = 1 + sqrt(xp / 40.0).toInt()
+    fun xpForLevel(level: Int): Int = 40 * (level - 1) * (level - 1)
+
+    /** Three missions for a day, the same for the whole day. */
+    fun missionsFor(day: Long): List<Mission> = MISSION_POOL.shuffled(Random(day * 7919 + 13)).take(3)
+
+    private fun RewardState.forDay(day: Long) = if (missionDay == day) this else copy(missionDay = day, missionProgress = emptyMap())
+
+    fun missionProgress(r: RewardState, today: LocalDate): List<Pair<Mission, Int>> {
+        val day = today.toEpochDay()
+        val cur = r.forDay(day)
+        return missionsFor(day).map { it to minOf(cur.missionProgress[it.id] ?: 0, it.target) }
+    }
+
+    private fun basePay(e: GameEvent): Int = when (e) {
+        is GameEvent.PuzzleSolved -> if (e.firstTime) 10 + 5 * e.stars + (if (e.daily) 10 else 0) else 2
+        is GameEvent.ConsoleCleared -> if (e.firstTime) 5 + 3 * e.stars else 1
+    }
+
+    private fun missionGain(id: String, e: GameEvent): Int = when (id) {
+        "solve2" -> if (e is GameEvent.PuzzleSolved) 1 else 0
+        "star3" -> if (e is GameEvent.PuzzleSolved && e.stars == 3) 1 else 0
+        "daily" -> if (e is GameEvent.PuzzleSolved && e.daily) 1 else 0
+        "console3" -> if (e is GameEvent.ConsoleCleared) 1 else 0
+        "console_star3" -> if (e is GameEvent.ConsoleCleared && e.stars == 3) 1 else 0
+        "stars6" -> when (e) { is GameEvent.PuzzleSolved -> e.stars; is GameEvent.ConsoleCleared -> e.stars }
+        else -> 0
+    }
+
+    private fun earned(p: Progress, r: RewardState): Set<String> {
+        val out = HashSet<String>()
+        fun on(id: String, cond: Boolean) { if (cond) out += id }
+        on("first_solve", p.totalSolved >= 1); on("solve_10", p.totalSolved >= 10); on("solve_50", p.totalSolved >= 50)
+        on("solve_100", p.totalSolved >= 100); on("solve_500", p.totalSolved >= 500)
+        on("stars_100", p.totalStars >= 100); on("stars_500", p.totalStars >= 500)
+        on("streak_3", p.bestStreak >= 3); on("streak_7", p.bestStreak >= 7); on("streak_30", p.bestStreak >= 30)
+        val byGame = p.console.entries.groupBy({ it.key.substringBefore(':') }, { it.value })
+        on("console_first", p.console.isNotEmpty())
+        on("console_game", byGame.values.any { it.size >= 12 })
+        on("console_all", p.console.size >= 60)
+        on("console_perfect", byGame.values.any { g -> g.sumOf { it.stars } >= 36 })
+        on("level_5", level(r.xp) >= 5); on("level_10", level(r.xp) >= 10)
+        on("coins_1000", r.coins >= 1000)
+        return out
+    }
+
+    /** Pay coins/XP, then grant any newly met achievements (each pays [ACHIEVEMENT_REWARD]). */
+    private fun settle(p: Progress, before: RewardState, r0: RewardState, extra: Set<String>, missions: List<String>, chests: Int): Pair<Progress, RewardSummary> {
+        var r = r0
+        val fresh = (earned(p, r) + extra) - r.achievements
+        if (fresh.isNotEmpty()) {
+            val bonus = fresh.size * ACHIEVEMENT_REWARD
+            r = r.copy(achievements = r.achievements + fresh, coins = r.coins + bonus, xp = r.xp + bonus)
+        }
+        val ordered = ACHIEVEMENTS.map { it.id }.filter { it in fresh }
+        val up = level(r.xp).takeIf { it > level(before.xp) }
+        return p.copy(rewards = r) to RewardSummary(r.coins - before.coins, ordered, missions, chests, up)
+    }
+
+    /** Apply a win. Call after the solve itself is recorded in [p], so totals are current. */
+    fun onEvent(p: Progress, e: GameEvent, today: LocalDate): Pair<Progress, RewardSummary> {
+        val before = p.rewards
+        val day = today.toEpochDay()
+        var r = before.forDay(day)
+        val pay = basePay(e)
+        r = r.copy(coins = r.coins + pay, xp = r.xp + pay)
+
+        val extra = HashSet<String>()
+        val done = ArrayList<String>()
+        var chests = 0
+        val todays = missionsFor(day)
+        val prog = r.missionProgress.toMutableMap()
+        for (m in todays) {
+            val was = prog[m.id] ?: 0
+            if (was >= m.target) continue
+            val now = minOf(m.target, was + missionGain(m.id, e))
+            prog[m.id] = now
+            if (now >= m.target) {
+                done += m.id
+                r = r.copy(coins = r.coins + m.reward, xp = r.xp + m.reward)
+            }
+        }
+        r = r.copy(missionProgress = prog)
+        if (done.isNotEmpty() && todays.all { (prog[it.id] ?: 0) >= it.target }) {
+            chests++ // bonus chest for finishing all three
+            extra += "missions_day"
+        }
+        val cp = r.chestProgress + 1
+        if (cp >= WINS_PER_CHEST) { chests++; r = r.copy(chestProgress = 0) } else r = r.copy(chestProgress = cp)
+        r = r.copy(chests = r.chests + chests)
+        if (e is GameEvent.PuzzleSolved && e.afterFail) extra += "comeback"
+        return settle(p, before, r, extra, done, chests)
+    }
+
+    fun canSpin(r: RewardState, today: LocalDate) = r.lastSpinDay != today.toEpochDay()
+
+    fun spin(p: Progress, today: LocalDate, rnd: Random): Triple<Progress, SpinResult, RewardSummary>? {
+        if (!canSpin(p.rewards, today)) return null
+        val seg = rnd.nextInt(SPIN_PRIZES.size)
+        val prize = SPIN_PRIZES[seg]
+        val r = p.rewards.copy(lastSpinDay = today.toEpochDay(), coins = p.rewards.coins + prize)
+        val extra = buildSet { add("spinner"); if (prize == SPIN_PRIZES.max()) add("lucky") }
+        val (np, sum) = settle(p, p.rewards, r, extra, emptyList(), 0)
+        return Triple(np, SpinResult(seg, prize), sum)
+    }
+
+    /** Open one chest: 20-60 coins, with a 1 in 20 chance of 150. */
+    fun openChest(p: Progress, rnd: Random): Triple<Progress, Int, RewardSummary>? {
+        if (p.rewards.chests <= 0) return null
+        val prize = if (rnd.nextInt(20) == 0) 150 else 20 + rnd.nextInt(41)
+        val r = p.rewards.copy(chests = p.rewards.chests - 1, coins = p.rewards.coins + prize)
+        val (np, sum) = settle(p, p.rewards, r, emptySet(), emptyList(), 0)
+        return Triple(np, prize, sum)
+    }
+
+    /** Secrets found in the UI (only ids in the allow-list). Null when already unlocked. */
+    fun unlockSecret(p: Progress, id: String): Pair<Progress, RewardSummary>? {
+        if (id !in SECRET_IDS || id in p.rewards.achievements) return null
+        return settle(p, p.rewards, p.rewards, setOf(id), emptyList(), 0)
+    }
+
+    /** Spend coins; null when the balance is too low (coins never go negative). */
+    fun spend(p: Progress, cost: Int): Progress? {
+        require(cost > 0)
+        if (p.rewards.coins < cost) return null
+        return p.copy(rewards = p.rewards.copy(coins = p.rewards.coins - cost))
+    }
+
+    fun validate(r: RewardState) {
+        require(r.coins in 0..100_000_000 && r.xp in 0..100_000_000) { "invalid coins/xp" }
+        require(r.chests in 0..10_000 && r.chestProgress in 0 until WINS_PER_CHEST) { "invalid chests" }
+        val ids = ACHIEVEMENTS.map { it.id }.toSet()
+        require(r.achievements.all { it in ids }) { "unknown achievement" }
+        val missions = MISSION_POOL.associateBy { it.id }
+        require(r.missionProgress.all { (k, v) -> missions[k]?.let { v in 0..it.target } == true }) { "invalid mission progress" }
+    }
+}

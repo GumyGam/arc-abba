@@ -1,5 +1,9 @@
 package com.gumygam.arcabba.ui.screens
 
+import com.gumygam.arcabba.ui.rewards.RewardLines
+import com.gumygam.arcabba.ui.rewards.CoinChip
+import com.gumygam.arcabba.core.Rewards
+import androidx.compose.material.icons.outlined.Lightbulb
 import com.gumygam.arcabba.ui.i18n.LocalStrings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -101,7 +105,12 @@ import com.gumygam.arcabba.ui.theme.ArcPalette
 import com.gumygam.arcabba.ui.theme.LocalArcExtras
 
 /** What the result sheet shows once every test is finished. */
-data class Finish(val solved: Boolean, val stars: Int, val unlockedWorld: String?, val streak: Int?)
+data class Finish(
+    val solved: Boolean, val stars: Int, val unlockedWorld: String?, val streak: Int?,
+    val coins: Int = 0, val bonuses: List<String> = emptyList(),
+)
+
+enum class HintKind { SIZE, CELL }
 
 class PuzzleActions(
     val onBack: () -> Unit,
@@ -111,6 +120,7 @@ class PuzzleActions(
     val onNext: () -> Unit,
     val onRetry: () -> Unit,
     val onStroke: () -> Unit,
+    val onHint: (HintKind) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +132,9 @@ fun PuzzleScreen(
     resultTick: Int,
     finish: Finish?,
     actions: PuzzleActions,
+    coins: Int = 0,
 ) {
+    var hintsOpen by remember { mutableStateOf(false) }
     val s = LocalStrings.current
     var expanded by remember { mutableStateOf<Int?>(null) } // example index, or -1 for the test input
     val shake = remember { Animatable(0f) }
@@ -147,7 +159,10 @@ fun PuzzleScreen(
                     }
                 },
                 navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.back) } },
-                actions = { TriesPips(session.attempt.triesLeft, session.attempt.solved) },
+                actions = {
+                    IconButton(onClick = { hintsOpen = true }) { Icon(Icons.Outlined.Lightbulb, s.hints) }
+                    TriesPips(session.attempt.triesLeft, session.attempt.solved)
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -199,6 +214,7 @@ fun PuzzleScreen(
         )
     }
     if (finish != null) ResultDialog(finish, session, actions)
+    if (hintsOpen && finish == null) HintDialog(session, coins, actions) { hintsOpen = false }
 }
 
 @Composable
@@ -465,6 +481,8 @@ private fun ResultDialog(finish: Finish, session: Session, actions: PuzzleAction
                     Spacer(Modifier.height(10.dp))
                     finish.streak?.let { Text(s.dailyStreak(it), style = MaterialTheme.typography.titleMedium) }
                     finish.unlockedWorld?.let { Text(s.worldUnlocked(it), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+                    Spacer(Modifier.height(6.dp))
+                    RewardLines(finish.coins, finish.bonuses)
                 } else {
                     Text(
                         s.failNote,
@@ -490,6 +508,42 @@ private fun ResultDialog(finish: Finish, session: Session, actions: PuzzleAction
                     if (!finish.solved && reveal < 0) OutlinedButton(onClick = actions.onRetry) { Text(s.retry) }
                     OutlinedButton(onClick = actions.onBack, colors = ButtonDefaults.outlinedButtonColors()) { Text(s.backToMap) }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HintDialog(session: Session, coins: Int, actions: PuzzleActions, onClose: () -> Unit) {
+    val s = LocalStrings.current
+    val canSize = session.hintSize() != null
+    val canCell = session.hintCell() != null
+    Dialog(onDismissRequest = onClose) {
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(20.dp).widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.hints, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    CoinChip(coins)
+                }
+                Spacer(Modifier.height(14.dp))
+                OutlinedButton(
+                    onClick = { actions.onHint(HintKind.SIZE) }, enabled = canSize && coins >= Rewards.HINT_SIZE_COST,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) { Text(s.hintSize(Rewards.HINT_SIZE_COST)) }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { actions.onHint(HintKind.CELL) }, enabled = canCell && coins >= Rewards.HINT_CELL_COST,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) { Text(s.hintCell(Rewards.HINT_CELL_COST)) }
+                Spacer(Modifier.height(10.dp))
+                val note = when {
+                    !canSize && !canCell -> s.hintNothing
+                    coins < minOf(Rewards.HINT_SIZE_COST, Rewards.HINT_CELL_COST) -> s.notEnoughCoins
+                    else -> s.hintNote
+                }
+                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = onClose) { Text(s.close) }
             }
         }
     }

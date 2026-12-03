@@ -1,5 +1,13 @@
 package com.gumygam.arcabba.ui
 
+import com.gumygam.arcabba.ui.screens.HintKind
+import com.gumygam.arcabba.ui.rewards.RewardsState
+import com.gumygam.arcabba.ui.rewards.RewardsScreen
+import com.gumygam.arcabba.ui.rewards.MissionView
+import com.gumygam.arcabba.ui.rewards.AchievementView
+import com.gumygam.arcabba.ui.i18n.rewardLines
+import com.gumygam.arcabba.core.SpinResult
+import com.gumygam.arcabba.core.Rewards
 import com.gumygam.arcabba.core.console.Action as ConsoleAction
 import com.gumygam.arcabba.core.console.ConsoleGame
 import com.gumygam.arcabba.core.console.ConsoleGames
@@ -77,14 +85,23 @@ fun AppNav(vm: AppViewModel) {
                     worlds = worlds,
                     consoleStars = progress.console.values.sumOf { it.stars },
                     consoleMaxStars = ConsoleGames.size * 12 * 3,
+                    coins = progress.rewards.coins,
+                    level = Rewards.level(progress.rewards.xp),
+                    xpInLevel = progress.rewards.xp - Rewards.xpForLevel(Rewards.level(progress.rewards.xp)),
+                    xpForNext = Rewards.xpForLevel(Rewards.level(progress.rewards.xp) + 1) - Rewards.xpForLevel(Rewards.level(progress.rewards.xp)),
+                    missionsDone = Rewards.missionProgress(progress.rewards, today).count { (m, v) -> v >= m.target },
+                    spinReady = Rewards.canSpin(progress.rewards, today),
+                    chests = progress.rewards.chests,
                 ),
                 onDaily = { nav.play(daily, daily = true) },
                 onContinue = { cont?.let { nav.play(it) } },
                 onWorld = { nav.navigate("world/$it") },
                 onSettings = { nav.navigate("settings") },
                 onConsole = { nav.navigate("console") },
+                onRewards = { nav.navigate("rewards") },
             )
         }
+        composable("rewards") { RewardsRoute(vm, nav) }
         composable("console") {
             ConsoleHomeScreen(ConsoleGames, { vm.consoleRecords(it, progress) }, { nav.navigate("console/$it") }, { nav.popBackStack() })
         }
@@ -137,6 +154,7 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
     var tick by remember(puzzle.id, round) { mutableIntStateOf(0) }
     var finish by remember(puzzle.id, round) { mutableStateOf<Finish?>(null) }
     var lastPaint by remember { mutableStateOf(0L) }
+    val progress by vm.progress.collectAsStateWithLifecycle()
 
     fun goNext() {
         val flags = vm.solvedFlags(puzzle.worldId)
@@ -170,7 +188,8 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
                 )
                 if (next.finished) {
                     val out = vm.finish(next, isDaily)
-                    finish = Finish(next.allSolved, out.stars, out.newlyUnlockedWorld?.let { s.worldSubtitle(it.id, it.subtitle) }, out.dailyStreak)
+                    finish = Finish(next.allSolved, out.stars, out.newlyUnlockedWorld?.let { s.worldSubtitle(it.id, it.subtitle) }, out.dailyStreak,
+                        out.rewards.coins, s.rewardLines(out.rewards))
                     if (out.newlyUnlockedWorld != null) vm.feedback.play(Cue.UNLOCK, view)
                 }
             },
@@ -181,7 +200,14 @@ private fun PuzzleRoute(vm: AppViewModel, nav: NavHostController, puzzle: Puzzle
                 val now = System.currentTimeMillis()
                 if (now - lastPaint > 45) { vm.feedback.play(Cue.PAINT, view); lastPaint = now }
             },
+            onHint = { kind ->
+                val cost = if (kind == HintKind.SIZE) Rewards.HINT_SIZE_COST else Rewards.HINT_CELL_COST
+                val hinted = if (kind == HintKind.SIZE) session.hintSize() else session.hintCell()
+                // Charge only when the hint actually changes something.
+                if (hinted != null && vm.spend(cost)) { session = hinted; vm.feedback.play(Cue.CORRECT, view) }
+            },
         ),
+        coins = progress.rewards.coins,
     )
 }
 
@@ -248,15 +274,30 @@ private fun ConsolePlayRoute(vm: AppViewModel, nav: NavHostController, game: Con
     var moves by remember(game.id, level, round) { mutableIntStateOf(0) }
     var cleared by remember(game.id, level, round) { mutableStateOf<ConsoleClear?>(null) }
     val par = game.levels[level].par
+    val s = LocalStrings.current
+    val ctx = LocalContext.current
+    var code by remember { mutableStateOf(emptyList<String>()) }
 
     fun act(a: ConsoleAction) {
         if (cleared != null) return
+        // Easter egg: the classic code on the D-pad (up up down down left right left right, A).
+        val token = when (a) { is ConsoleAction.Move -> a.dir.name; ConsoleAction.A -> "A"; else -> null }
+        if (token != null) {
+            code = (code + token).takeLast(KONAMI.size)
+            if (code == KONAMI) {
+                code = emptyList()
+                if (vm.unlockSecret("konami") != null) {
+                    vm.feedback.play(Cue.UNLOCK, view)
+                    Toast.makeText(ctx, s.secretFound + " " + s.achievementName("konami"), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         val step = state.apply(a) ?: return
         state = step.state
         if (step.counted) moves++
         if (state.won) {
-            val stars = vm.finishConsole(game.id, level, moves, par)
-            cleared = ConsoleClear(stars, moves, par, hasNext = level + 1 < game.levels.size)
+            val (stars, sum) = vm.finishConsole(game.id, level, moves, par)
+            cleared = ConsoleClear(stars, moves, par, hasNext = level + 1 < game.levels.size, coins = sum.coins, bonuses = s.rewardLines(sum))
             vm.feedback.play(Cue.SOLVED, view)
         } else {
             vm.feedback.play(if (step.counted) Cue.PAINT else Cue.TAP, view)
@@ -273,5 +314,46 @@ private fun ConsolePlayRoute(vm: AppViewModel, nav: NavHostController, game: Con
             onNext = { nav.popBackStack(); nav.navigate("console/${game.id}/${level + 1}") },
             onBack = { nav.popBackStack() },
         ),
+    )
+}
+
+private val KONAMI = listOf("UP", "UP", "DOWN", "DOWN", "LEFT", "RIGHT", "LEFT", "RIGHT", "A")
+
+@Composable
+private fun RewardsRoute(vm: AppViewModel, nav: NavHostController) {
+    val view = LocalView.current
+    val s = LocalStrings.current
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    var spinResult by remember { mutableStateOf<SpinResult?>(null) }
+    var chestPrize by remember { mutableStateOf<Int?>(null) }
+    var notes by remember { mutableStateOf(emptyList<String>()) }
+    val r = progress.rewards
+    val today = vm.today()
+    val level = Rewards.level(r.xp)
+    RewardsScreen(
+        RewardsState(
+            coins = r.coins,
+            level = level,
+            xpInLevel = r.xp - Rewards.xpForLevel(level),
+            xpForNext = Rewards.xpForLevel(level + 1) - Rewards.xpForLevel(level),
+            spinReady = Rewards.canSpin(r, today),
+            spinResult = spinResult,
+            chests = r.chests,
+            chestWinsLeft = Rewards.WINS_PER_CHEST - r.chestProgress,
+            chestPrize = chestPrize,
+            missions = Rewards.missionProgress(r, today).map { (m, v) -> MissionView(m.id, v, m.target, m.reward) },
+            achievements = Rewards.ACHIEVEMENTS.map { AchievementView(it.id, it.id in r.achievements, it.secret) },
+            notes = notes,
+        ),
+        onSpin = {
+            vm.spin()?.let { (res, sum) ->
+                spinResult = res; notes = s.rewardLines(sum)
+                vm.feedback.play(if (res.prize >= 50) Cue.SOLVED else Cue.CORRECT, view)
+            }
+        },
+        onOpenChest = {
+            vm.openChest()?.let { (prize, sum) -> chestPrize = prize; notes = s.rewardLines(sum); vm.feedback.play(Cue.UNLOCK, view) }
+        },
+        onBack = { nav.popBackStack() },
     )
 }

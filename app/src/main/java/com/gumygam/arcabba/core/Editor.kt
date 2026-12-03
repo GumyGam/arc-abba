@@ -37,6 +37,8 @@ data class Session(
     val attempts: List<TestAttempt> = puzzle.test.map { TestAttempt() },
     /** Grid before the current drag stroke started, so a stroke is one undo step. */
     val strokeBase: Grid? = null,
+    /** Paid hints used on this puzzle; any hint caps the puzzle at 2 stars. */
+    val hintsUsed: Int = 0,
 ) {
     val history get() = histories[testIndex]
     val grid get() = history.current
@@ -79,6 +81,26 @@ data class Session(
     fun cancelStroke(): Session {
         val base = strokeBase ?: return this
         return withHistory(history.replace(base)).copy(strokeBase = null)
+    }
+
+    private val expected get() = puzzle.test[testIndex].output
+    private val active get() = !attempt.solved && !attempt.failed
+
+    /** Hint: set the answer grid to the expected size. Null when it already is (or the test is over). */
+    fun hintSize(): Session? {
+        if (!active || (grid.rows == expected.rows && grid.cols == expected.cols)) return null
+        return withHistory(history.push(grid.resize(expected.rows, expected.cols))).copy(hintsUsed = hintsUsed + 1, strokeBase = null)
+    }
+
+    /** Hint: fix the first wrong cell. Needs the right size; null when nothing is wrong (or the test is over). */
+    fun hintCell(): Session? {
+        if (!active || grid.rows != expected.rows || grid.cols != expected.cols) return null
+        for (r in 0 until grid.rows) for (c in 0 until grid.cols) {
+            if (grid[r, c] != expected[r, c]) {
+                return withHistory(history.push(grid.set(r, c, expected[r, c]))).copy(hintsUsed = hintsUsed + 1, strokeBase = null)
+            }
+        }
+        return null
     }
 
     fun copyInput() = withHistory(history.push(testInput))

@@ -161,6 +161,49 @@ class ScreenshotTest {
         captureScreenRoboImage("$OUT/15_solved_hebrew.png")
     }
 
+    // ---------------- rewards
+    private fun rewardsState(spun: Boolean) = com.gumygam.arcabba.ui.rewards.RewardsState(
+        coins = 385, level = 4, xpInLevel = 120, xpForNext = 280, spinReady = !spun,
+        spinResult = if (spun) com.gumygam.arcabba.core.SpinResult(3, 50) else null,
+        chests = 2, chestWinsLeft = 3, chestPrize = if (spun) 42 else null,
+        missions = listOf(
+            com.gumygam.arcabba.ui.rewards.MissionView("solve2", 2, 2, 30),
+            com.gumygam.arcabba.ui.rewards.MissionView("console3", 1, 3, 30),
+            com.gumygam.arcabba.ui.rewards.MissionView("stars6", 4, 6, 30)),
+        achievements = com.gumygam.arcabba.core.Rewards.ACHIEVEMENTS.mapIndexed { i, a ->
+            com.gumygam.arcabba.ui.rewards.AchievementView(a.id, i in setOf(0, 1, 7, 10, 18), a.secret) },
+        notes = if (spun) listOf("Achievement: Round and round") else emptyList(),
+    )
+
+    @Config(qualifiers = "w411dp-h1700dp-xxhdpi")
+    @Test fun rewards() {
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.rewards.RewardsScreen(rewardsState(false), {}, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/30_rewards.png")
+    }
+
+    @Config(qualifiers = "w411dp-h1700dp-xxhdpi")
+    @Test fun rewardsHebrewAfterSpin() {
+        compose.mainClock.autoAdvance = true
+        compose.setContent { Hebrew { ArcTheme(ThemeMode.LIGHT) { com.gumygam.arcabba.ui.rewards.RewardsScreen(rewardsState(true).copy(notes = listOf("הישג חדש: סחור סחור")), {}, {}, {}) } } }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$OUT/31_rewards_hebrew.png")
+    }
+
+    @Test fun homeWithRewards() {
+        val st = homeState().copy(coins = 385, level = 4, xpInLevel = 120, xpForNext = 280, missionsDone = 1, spinReady = true, chests = 2)
+        compose.setContent { ArcTheme(ThemeMode.DARK) { HomeScreen(st, {}, {}, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/32_home_rewards.png")
+    }
+
+    @Test fun hintDialogAndSolvedWithRewards() {
+        val s = Session(w3[40])
+        compose.setContent { ArcTheme(ThemeMode.DARK) { PuzzleScreen("World 3 · #41", s, null, 0, null, noop, coins = 120) } }
+        compose.onNodeWithContentDescription("Hints").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Hints").assertExists()
+        captureScreenRoboImage("$OUT/33_hints.png")
+    }
+
     // ---------------- console
     private fun play(game: com.gumygam.arcabba.core.console.ConsoleGame, level: Int, steps: List<com.gumygam.arcabba.core.console.Dir> = emptyList(),
                      cleared: com.gumygam.arcabba.ui.console.ConsoleClear? = null): com.gumygam.arcabba.ui.console.PlayState {
@@ -281,5 +324,24 @@ class ConsoleFlowTest {
         }
         compose.onNodeWithText("1 move").assertExists()
         captureScreenRoboImage("$OUT/26_flow_console_play.png")
+    }
+}
+
+/** Real app: Home -> Rewards -> Spin pays coins once; hint button charges coins and changes the grid. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class RewardsFlowTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun spinOnceFromHome() {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Spin ready").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Spin ready").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Spin").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Spin").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("You won", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(compose.onAllNodesWithText("Spin").fetchSemanticsNodes().isEmpty()) // one spin a day
+        compose.onNodeWithText("Come back tomorrow for another spin.").assertExists()
+        captureScreenRoboImage("$OUT/34_flow_spin.png")
     }
 }

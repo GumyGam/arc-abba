@@ -26,6 +26,8 @@ data class Progress(
     val lastDailyEpochDay: Long? = null,
     /** Console results keyed "<game>:<level index>". Absent in older files, which still import. */
     val console: Map<String, ConsoleRecord> = emptyMap(),
+    /** Coins, XP, missions, achievements, spin and chests. Absent in older files, which still import. */
+    val rewards: RewardState = RewardState(),
 ) {
     fun consoleRecord(game: String, level: Int): ConsoleRecord? = console["$game:$level"]
 
@@ -76,6 +78,7 @@ data class Progress(
             require(p.version == 1) { "unsupported progress version ${p.version}" }
             require(p.records.values.all { it.stars in 0..3 }) { "invalid star count" }
             require(p.streak >= 0 && p.bestStreak >= 0) { "invalid streak" }
+            Rewards.validate(p.rewards)
             require(p.console.size <= 1_000) { "too many console records" }
             require(p.console.all { (k, v) -> k.matches(Regex("[a-z]{1,16}:\\d{1,3}")) && v.stars in 1..3 && v.bestMoves in 1..100_000 }) {
                 "invalid console record"
