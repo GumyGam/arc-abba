@@ -57,6 +57,9 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                // Opt-in tools that run as tests: -Pprobe (Sudoku stats), -PgenSudoku (regenerate the Sudoku packs).
+                listOf("probe", "genSudoku").forEach { k -> if (providers.gradleProperty(k).isPresent) it.systemProperty(k, "1") }
+                it.systemProperty("assetsDir", file("src/main/assets").absolutePath)
                 // Optional: point at pre-downloaded android-all jars for offline/rate-limited machines.
                 System.getenv("ROBOLECTRIC_DEPS_DIR")?.let { dir ->
                     it.systemProperty("robolectric.offline", "true")

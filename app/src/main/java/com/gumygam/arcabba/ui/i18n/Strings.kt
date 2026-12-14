@@ -206,6 +206,56 @@ abstract class Strings {
     abstract fun shareStats(solved: Int, stars: Int, streak: Int): String
     abstract fun shareStreak(n: Int): String
     abstract val statStreak: String
+
+    // sudoku
+    abstract val sudoku: String
+    abstract val sudokuTagline: String
+    abstract fun packName(id: String): String
+    abstract fun packDesc(id: String): String
+    abstract val dailySudoku: String
+    abstract fun dailySudokuTier(tier: String): String
+    abstract val resume: String
+    abstract fun mistakes(n: Int, max: Int?): String
+    abstract val notes: String
+    abstract val autoNotes: String
+    abstract val erase: String
+    abstract val hint: String
+    abstract val sudokuHintNote: String
+    abstract fun sudokuHintCost(cost: Int): String
+    abstract val outOfMistakes: String
+    abstract val outOfMistakesBody: String
+    abstract fun solvedIn(time: String): String
+    abstract fun bestTime(time: String): String
+    abstract fun techName(id: String): String
+    abstract fun houseName(kind: String, index: Int): String
+    abstract fun hintPlace(tech: String, house: String?, digit: Int): String
+    abstract fun hintVia(tech: String): String
+    abstract val hintWrong: String
+    abstract fun hintReveal(digit: Int): String
+    abstract fun placeDigit(d: Int): String
+    abstract val eraseIt: String
+    abstract fun cellLabel(row: Int, col: Int, value: Int?, given: Boolean, wrong: Boolean, notes: List<Int>): String
+    abstract fun digitButton(d: Int, left: Int): String
+    abstract val mistakeLimit: String
+    abstract val mistakeLimitHelp: String
+    abstract val autoRemoveNotes: String
+    abstract fun monthDaily(done: Int, total: Int): String
+    abstract fun trophy(tier: Int): String
+    abstract val sudokuSolved: String
+    abstract val playAgainSudoku: String
+    abstract fun keepGoing(cost: Int): String
+    abstract val paused: String
+    abstract val tapToResume: String
+    abstract val pause: String
+    abstract val backToPacks: String
+    abstract fun sudokuLevel(pack: String, n: Int): String
+    abstract val applyHint: String
+    abstract val newBest: String
+    abstract val dailyDoneToday: String
+    abstract val preparing: String
+    /** Calendar header, starting from the first day of the week. */
+    abstract val weekdayInitials: List<String>
+    abstract val weekStartsSunday: Boolean
 }
 
 object En : Strings() {
@@ -370,6 +420,8 @@ object En : Strings() {
         "console3" -> "Clear 3 Console levels"
         "console_star3" -> "Clear a Console level with 3 stars"
         "stars6" -> "Earn 6 stars"
+        "sudoku1" -> "Solve a Sudoku"
+        "sudoku_clean" -> "Solve a Sudoku with no mistakes or hints"
         else -> id
     }
     override val missionsBonus = "Finish all three for a bonus chest."
@@ -382,6 +434,9 @@ object En : Strings() {
         "console_perfect" -> "Flawless"; "level_5" -> "Rising"; "level_10" -> "Legendary"; "coins_1000" -> "Treasure"
         "missions_day" -> "Mission control"; "spinner" -> "Round and round"
         "lucky" -> "Jackpot"; "konami" -> "Old school"; "comeback" -> "Comeback"
+        "sudoku_first" -> "First grid"; "sudoku_25" -> "Number cruncher"; "sudoku_100" -> "Sudoku centurion"
+        "sudoku_expert" -> "Expert eye"; "sudoku_master" -> "Sudoku master"; "sudoku_daily_7" -> "Week of numbers"
+        "sudoku_all_packs" -> "Grand tour"; "sudoku_flawless" -> "Clean sheet"
         else -> id
     }
     override fun achievementDesc(id: String) = when (id) {
@@ -395,6 +450,10 @@ object En : Strings() {
         "missions_day" -> "Finish all three daily missions"; "spinner" -> "Use the daily spin"
         "lucky" -> "Hit 100 on the daily spin"; "konami" -> "Enter the classic code on the D-pad"
         "comeback" -> "Solve a puzzle after failing it"
+        "sudoku_first" -> "Solve your first Sudoku"; "sudoku_25" -> "Solve 25 Sudoku"; "sudoku_100" -> "Solve 100 Sudoku"
+        "sudoku_expert" -> "Solve an Expert Sudoku"; "sudoku_master" -> "Solve a Master Sudoku"
+        "sudoku_daily_7" -> "Solve 7 Daily Sudoku"; "sudoku_all_packs" -> "Solve a Sudoku in every pack"
+        "sudoku_flawless" -> "Solve a Hard or harder Sudoku with no mistakes or hints"
         else -> ""
     }
     override val secretAchievement = "Secret"
@@ -440,6 +499,83 @@ object En : Strings() {
         "ARC-Abba: $solved puzzles solved, $stars stars, best streak $streak."
     override fun shareStreak(n: Int) = "Streak: $n"
     override val statStreak = "Current streak"
+
+    override val sudoku = "Sudoku"
+    override val sudokuTagline = "1,000 puzzles in 8 packs. Every row, column and box holds each digit once."
+    override fun packName(id: String) = when (id) {
+        "mini" -> "Mini 6×6"; "beginner" -> "Beginner"; "easy" -> "Easy"; "medium" -> "Medium"; "hard" -> "Hard"
+        "expert" -> "Expert"; "master" -> "Master"; "diagonal" -> "Diagonal"; else -> id
+    }
+    override fun packDesc(id: String) = when (id) {
+        "mini" -> "A smaller grid with digits 1 to 6. A gentle start."
+        "beginner" -> "Lots of given digits. Only the simplest steps."
+        "easy" -> "Fewer givens, still only simple steps."
+        "medium" -> "Needs locked candidates."
+        "hard" -> "Needs pairs and triples."
+        "expert" -> "Needs one X-Wing, XY-Wing or Swordfish."
+        "master" -> "Needs several advanced patterns."
+        "diagonal" -> "Both long diagonals also hold every digit once."
+        else -> ""
+    }
+    override val dailySudoku = "Daily Sudoku"
+    override fun dailySudokuTier(tier: String) = "Today: ${packName(tier)}. Harder as the week goes on."
+    override val resume = "Resume"
+    override fun mistakes(n: Int, max: Int?) = if (max != null) "Mistakes $n/$max" else "Mistakes $n"
+    override val notes = "Notes"
+    override val autoNotes = "Auto notes"
+    override val erase = "Erase"
+    override val hint = "Hint"
+    override val sudokuHintNote = "A hint shows the next logical step and explains it. Each hint counts like a mistake for stars."
+    override fun sudokuHintCost(cost: Int) = "Show a hint · $cost"
+    override val outOfMistakes = "Out of mistakes"
+    override val outOfMistakesBody = "Three mistakes end the puzzle. You can turn the mistake limit off in Settings."
+    override fun solvedIn(time: String) = "Solved in $time"
+    override fun bestTime(time: String) = "Best $time"
+    override fun techName(id: String) = when (id) {
+        "NAKED_SINGLE" -> "Last possible digit"; "HIDDEN_SINGLE" -> "Only place left"; "LOCKED" -> "Locked candidates"
+        "NAKED_PAIR" -> "Naked pair"; "HIDDEN_PAIR" -> "Hidden pair"; "NAKED_TRIPLE" -> "Naked triple"; "HIDDEN_TRIPLE" -> "Hidden triple"
+        "X_WING" -> "X-Wing"; "XY_WING" -> "XY-Wing"; "SWORDFISH" -> "Swordfish"; else -> id
+    }
+    override fun houseName(kind: String, index: Int) = when (kind) {
+        "ROW" -> "row ${index + 1}"; "COL" -> "column ${index + 1}"; "BOX" -> "box ${index + 1}"
+        else -> if (index == 0) "the main diagonal" else "the other diagonal"
+    }
+    override fun hintPlace(tech: String, house: String?, digit: Int) = when (tech) {
+        "NAKED_SINGLE" -> "Every other digit already appears in this cell's row, column or box, so only $digit can go here."
+        "HIDDEN_SINGLE" -> "In ${house ?: "this group"}, $digit can only go in the highlighted cell."
+        else -> "$digit goes in the highlighted cell."
+    }
+    override fun hintVia(tech: String) = "First, a ${techName(tech)} step rules out some options."
+    override val hintWrong = "The highlighted digit is not right. Erase it and look again."
+    override fun hintReveal(digit: Int) = "No simple step was found here, so this hint shows the answer: $digit."
+    override fun placeDigit(d: Int) = "Place $d"
+    override val eraseIt = "Erase it"
+    override fun cellLabel(row: Int, col: Int, value: Int?, given: Boolean, wrong: Boolean, notes: List<Int>) =
+        "Row $row, column $col, " + when {
+            value != null -> "$value" + (if (given) ", given" else "") + (if (wrong) ", wrong" else "")
+            notes.isNotEmpty() -> "empty, notes " + notes.joinToString(" ")
+            else -> "empty"
+        }
+    override fun digitButton(d: Int, left: Int) = "$d, $left left"
+    override val mistakeLimit = "Mistake limit"
+    override val mistakeLimitHelp = "End a Sudoku after 3 mistakes, like a real challenge. Turn off to play without pressure."
+    override val autoRemoveNotes = "Remove notes automatically"
+    override fun monthDaily(done: Int, total: Int) = "This month: $done/$total"
+    override fun trophy(tier: Int) = when (tier) { 1 -> "Bronze trophy"; 2 -> "Silver trophy"; 3 -> "Gold trophy"; else -> "" }
+    override val sudokuSolved = "Sudoku solved"
+    override val playAgainSudoku = "Play again"
+    override fun keepGoing(cost: Int) = "Keep going · $cost"
+    override val paused = "Paused"
+    override val tapToResume = "Tap to continue"
+    override val pause = "Pause"
+    override val backToPacks = "Back to packs"
+    override fun sudokuLevel(pack: String, n: Int) = "${packName(pack)} · $n"
+    override val applyHint = "Fill it in"
+    override val newBest = "New best time!"
+    override val dailyDoneToday = "Solved today. Come back tomorrow!"
+    override val preparing = "Preparing…"
+    override val weekdayInitials = listOf("M", "T", "W", "T", "F", "S", "S")
+    override val weekStartsSunday = false
 }
 
 object He : Strings() {
@@ -623,6 +759,8 @@ object He : Strings() {
         "console3" -> "להשלים 3 שלבים בקונסולה"
         "console_star3" -> "להשלים שלב בקונסולה עם 3 כוכבים"
         "stars6" -> "לצבור 6 כוכבים"
+        "sudoku1" -> "לפתור סודוקו"
+        "sudoku_clean" -> "לפתור סודוקו בלי טעויות ובלי רמזים"
         else -> id
     }
     override val missionsBonus = "השלמת שלוש המשימות מזכה בתיבת בונוס."
@@ -635,6 +773,9 @@ object He : Strings() {
         "console_perfect" -> "בלי רבב"; "level_5" -> "בעלייה"; "level_10" -> "אגדה חיה"; "coins_1000" -> "אוצר"
         "missions_day" -> "כל המשימות"; "spinner" -> "סחור סחור"
         "lucky" -> "ג׳קפוט"; "konami" -> "אולד סקול"; "comeback" -> "קאמבק"
+        "sudoku_first" -> "לוח ראשון"; "sudoku_25" -> "מכונת מספרים"; "sudoku_100" -> "מאה לוחות"
+        "sudoku_expert" -> "עין של מומחה"; "sudoku_master" -> "מאסטר סודוקו"; "sudoku_daily_7" -> "שבוע של מספרים"
+        "sudoku_all_packs" -> "המסע הגדול"; "sudoku_flawless" -> "דף נקי"
         else -> id
     }
     override fun achievementDesc(id: String) = when (id) {
@@ -648,6 +789,10 @@ object He : Strings() {
         "missions_day" -> "השלמת שלוש המשימות היומיות"; "spinner" -> "שימוש בסיבוב היומי"
         "lucky" -> "זכייה ב-100 בסיבוב היומי"; "konami" -> "הקשת הקוד הקלאסי בכפתורי הכיוון"
         "comeback" -> "פתרון חידה אחרי כישלון"
+        "sudoku_first" -> "פתרון הסודוקו הראשון"; "sudoku_25" -> "פתרון 25 סודוקו"; "sudoku_100" -> "פתרון 100 סודוקו"
+        "sudoku_expert" -> "פתרון סודוקו ברמת מומחים"; "sudoku_master" -> "פתרון סודוקו ברמת מאסטר"
+        "sudoku_daily_7" -> "פתרון 7 סודוקו יומיים"; "sudoku_all_packs" -> "פתרון סודוקו בכל אחת מהחבילות"
+        "sudoku_flawless" -> "פתרון סודוקו קשה או יותר בלי טעויות ובלי רמזים"
         else -> ""
     }
     override val secretAchievement = "הישג סודי"
@@ -693,6 +838,87 @@ object He : Strings() {
         "ARC-Abba: $solved חידות נפתרו, $stars כוכבים, שיא רצף $streak."
     override fun shareStreak(n: Int) = "רצף: $n"
     override val statStreak = "הרצף הנוכחי"
+
+    override val sudoku = "סודוקו"
+    override val sudokuTagline = "1,000 חידות ב-8 חבילות. בכל שורה, עמודה וריבוע כל ספרה מופיעה פעם אחת."
+    override fun packName(id: String) = when (id) {
+        "mini" -> "מיני 6×6"; "beginner" -> "מתחילים"; "easy" -> "קל"; "medium" -> "בינוני"; "hard" -> "קשה"
+        "expert" -> "מומחים"; "master" -> "מאסטר"; "diagonal" -> "אלכסונים"; else -> id
+    }
+    override fun packDesc(id: String) = when (id) {
+        "mini" -> "לוח קטן עם הספרות 1 עד 6. התחלה רכה."
+        "beginner" -> "הרבה ספרות נתונות. רק הצעדים הפשוטים ביותר."
+        "easy" -> "פחות ספרות נתונות, עדיין רק צעדים פשוטים."
+        "medium" -> "דורש מועמדים נעולים."
+        "hard" -> "דורש זוגות ושלשות."
+        "expert" -> "דורש X-Wing, ‏XY-Wing או Swordfish אחד."
+        "master" -> "דורש כמה דפוסים מתקדמים."
+        "diagonal" -> "גם בשני האלכסונים הארוכים כל ספרה מופיעה פעם אחת."
+        else -> ""
+    }
+    override val dailySudoku = "הסודוקו היומי"
+    override fun dailySudokuTier(tier: String) = "היום: ${packName(tier)}. נעשה קשה יותר לאורך השבוע."
+    override val resume = "להמשיך"
+    override fun mistakes(n: Int, max: Int?) = if (max != null) "טעויות $n/$max" else "טעויות $n"
+    override val notes = "הערות"
+    override val autoNotes = "הערות אוטומטיות"
+    override val erase = "מחיקה"
+    override val hint = "רמז"
+    override val sudokuHintNote = "רמז מראה את הצעד הלוגי הבא ומסביר אותו. כל רמז נחשב כמו טעות בחישוב הכוכבים."
+    override fun sudokuHintCost(cost: Int) = "הצגת רמז · $cost"
+    override val outOfMistakes = "נגמרו הטעויות"
+    override val outOfMistakesBody = "שלוש טעויות מסיימות את החידה. אפשר לכבות את מגבלת הטעויות בהגדרות."
+    override fun solvedIn(time: String) = "נפתר ב-$time"
+    override fun bestTime(time: String) = "שיא $time"
+    override fun techName(id: String) = when (id) {
+        "NAKED_SINGLE" -> "הספרה האחרונה האפשרית"; "HIDDEN_SINGLE" -> "המקום היחיד שנשאר"; "LOCKED" -> "מועמדים נעולים"
+        "NAKED_PAIR" -> "זוג גלוי"; "HIDDEN_PAIR" -> "זוג נסתר"; "NAKED_TRIPLE" -> "שלשה גלויה"; "HIDDEN_TRIPLE" -> "שלשה נסתרת"
+        "X_WING" -> "X-Wing"; "XY_WING" -> "XY-Wing"; "SWORDFISH" -> "Swordfish"; else -> id
+    }
+    override fun houseName(kind: String, index: Int) = when (kind) {
+        "ROW" -> "שורה ${index + 1}"; "COL" -> "עמודה ${index + 1}"; "BOX" -> "ריבוע ${index + 1}"
+        else -> if (index == 0) "האלכסון הראשי" else "האלכסון השני"
+    }
+    override fun hintPlace(tech: String, house: String?, digit: Int) = when (tech) {
+        "NAKED_SINGLE" -> "כל שאר הספרות כבר מופיעות בשורה, בעמודה או בריבוע של המשבצת, ולכן רק $digit יכולה להיכנס כאן."
+        "HIDDEN_SINGLE" -> {
+            // "ב" + "האלכסון" contracts to "באלכסון"
+            val where = house?.let { if (it.startsWith("ה")) "ב" + it.drop(1) else "ב$it" } ?: "בקבוצה הזו"
+            "$where, הספרה $digit יכולה להיכנס רק למשבצת המסומנת."
+        }
+        else -> "הספרה $digit נכנסת למשבצת המסומנת."
+    }
+    override fun hintVia(tech: String) = "קודם צעד של ${techName(tech)} פוסל חלק מהאפשרויות."
+    override val hintWrong = "הספרה המסומנת אינה נכונה. כדאי למחוק אותה ולבדוק שוב."
+    override fun hintReveal(digit: Int) = "לא נמצא כאן צעד פשוט, ולכן הרמז מגלה את התשובה: $digit."
+    override fun placeDigit(d: Int) = "הצבת $d"
+    override val eraseIt = "מחיקה"
+    override fun cellLabel(row: Int, col: Int, value: Int?, given: Boolean, wrong: Boolean, notes: List<Int>) =
+        "שורה $row, עמודה $col, " + when {
+            value != null -> "$value" + (if (given) ", נתונה" else "") + (if (wrong) ", שגויה" else "")
+            notes.isNotEmpty() -> "ריקה, הערות " + notes.joinToString(" ")
+            else -> "ריקה"
+        }
+    override fun digitButton(d: Int, left: Int) = if (left == 1) "$d, נשארה אחת" else "$d, נשארו $left"
+    override val mistakeLimit = "מגבלת טעויות"
+    override val mistakeLimitHelp = "סיום הסודוקו אחרי 3 טעויות, כמו אתגר אמיתי. אפשר לכבות כדי לשחק בלי לחץ."
+    override val autoRemoveNotes = "מחיקת הערות אוטומטית"
+    override fun monthDaily(done: Int, total: Int) = "החודש: $done/$total"
+    override fun trophy(tier: Int) = when (tier) { 1 -> "גביע ארד"; 2 -> "גביע כסף"; 3 -> "גביע זהב"; else -> "" }
+    override val sudokuSolved = "סודוקו שנפתרו"
+    override val playAgainSudoku = "משחק חוזר"
+    override fun keepGoing(cost: Int) = "להמשיך · $cost"
+    override val paused = "בהשהיה"
+    override val tapToResume = "הקשה להמשך"
+    override val pause = "השהיה"
+    override val backToPacks = "חזרה לחבילות"
+    override fun sudokuLevel(pack: String, n: Int) = "${packName(pack)} · $n"
+    override val applyHint = "למלא"
+    override val newBest = "שיא זמן חדש!"
+    override val dailyDoneToday = "נפתר היום. נתראה מחר!"
+    override val preparing = "בהכנה…"
+    override val weekdayInitials = listOf("א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳")
+    override val weekStartsSunday = true
 }
 
 /** SYSTEM follows the phone: Hebrew if the device language is Hebrew (reported as "iw" or "he"), else English. */

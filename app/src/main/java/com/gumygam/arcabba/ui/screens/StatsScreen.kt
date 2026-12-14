@@ -52,6 +52,8 @@ data class StatsState(
     val worlds: List<WorldStat>,
     /** Puzzles first solved on each of the last 35 days, oldest first. */
     val days: List<Int>,
+    val sudokuSolved: Int = 0,
+    val sudokuDaily: Int = 0,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +83,10 @@ fun StatsScreen(state: StatsState, onShare: () -> Unit, onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("${state.threeStar}", s.statFirstTry, Modifier.weight(1f))
                     Tile("${state.consoleCleared}/${state.consoleTotal}", s.statConsole, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Tile("${state.sudokuSolved}", s.sudokuSolved, Modifier.weight(1f))
+                    Tile("${state.sudokuDaily}", s.dailySudoku, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("${state.streak}", s.statStreak, Modifier.weight(1f))

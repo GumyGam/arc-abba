@@ -105,18 +105,30 @@ fun AppNav(vm: AppViewModel) {
                     spinReady = Rewards.canSpin(progress.rewards, today),
                     chests = progress.rewards.chests,
                     freezes = progress.freezes,
-                    showMeta = progress.totalSolved + progress.console.size >= 10,
+                    showMeta = progress.totalSolved + progress.console.size + progress.sudokuSolved >= 10,
+                    sudokuSolved = progress.sudoku.size,
+                    sudokuTotal = com.gumygam.arcabba.core.sudoku.SudokuPacks.PLAN.sumOf { it.second },
+                    sudokuDailyDone = today.toEpochDay() in progress.sudokuDaily,
                 ),
                 onDaily = { t -> nav.play(dailies[t], t) },
                 onContinue = { cont?.let { nav.play(it) } },
                 onWorld = { nav.navigate("world/$it") },
                 onSettings = { nav.navigate("settings") },
                 onConsole = { nav.navigate("console") },
+                onSudoku = { nav.navigate("sudoku") },
                 onRewards = { nav.navigate("rewards") },
                 onStats = { nav.navigate("stats") },
             )
         }
         composable("stats") { StatsRoute(vm, nav) }
+        composable("sudoku") { com.gumygam.arcabba.ui.sudoku.SudokuHubRoute(vm, nav) }
+        composable("sudoku/pack/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+            val id = entry.arguments!!.getString("id")!!
+            if (id in com.gumygam.arcabba.core.sudoku.SudokuPacks.ids()) com.gumygam.arcabba.ui.sudoku.SudokuPackRoute(vm, nav, id)
+        }
+        composable("sudoku/play/{key}", arguments = listOf(navArgument("key") { type = NavType.StringType })) { entry ->
+            com.gumygam.arcabba.ui.sudoku.SudokuPlayRoute(vm, nav, entry.arguments!!.getString("key")!!)
+        }
         composable("rewards") { RewardsRoute(vm, nav) }
         composable("console") {
             ConsoleHomeScreen(ConsoleGames, { vm.consoleRecords(it, progress) }, { nav.navigate("console/$it") }, { nav.popBackStack() })
@@ -406,6 +418,8 @@ private fun StatsRoute(vm: AppViewModel, nav: NavHostController) {
         consoleTotal = ConsoleGames.size * 12,
         worlds = worlds.map { WorldStat(it.info.id, it.info.title, it.info.subtitle, it.solved, it.info.count) },
         days = (34 downTo 0).map { back -> solvedDays.count { it == day - back } },
+        sudokuSolved = progress.sudokuSolved,
+        sudokuDaily = progress.sudokuDaily.size,
     )
     StatsScreen(
         state,

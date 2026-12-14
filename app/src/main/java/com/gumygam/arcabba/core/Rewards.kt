@@ -25,6 +25,8 @@ data class RewardState(
 sealed interface GameEvent {
     data class PuzzleSolved(val stars: Int, val firstTime: Boolean, val daily: Boolean, val afterFail: Boolean, val bonus: Int = 0) : GameEvent
     data class ConsoleCleared(val stars: Int, val firstTime: Boolean) : GameEvent
+    /** [tier]: 0 mini .. 7 diagonal (SudokuTier ordinal). */
+    data class SudokuSolved(val stars: Int, val firstTime: Boolean, val daily: Boolean, val tier: Int) : GameEvent
 }
 
 data class Mission(val id: String, val target: Int, val reward: Int = Rewards.MISSION_REWARD)
@@ -48,6 +50,9 @@ object Rewards {
     const val WINS_PER_CHEST = 5
     const val HINT_SIZE_COST = 15
     const val HINT_CELL_COST = 10
+    const val SUDOKU_HINT_COST = 5
+    /** Coins to keep playing a Sudoku after the third mistake. */
+    const val SUDOKU_CONTINUE_COST = 15
     /** Bonus coins for today's easy / medium / hard daily puzzle (once each per day). */
     val DAILY_BONUS = listOf(10, 15, 25)
 
@@ -57,6 +62,7 @@ object Rewards {
     val MISSION_POOL = listOf(
         Mission("solve2", 2), Mission("star3", 1), Mission("daily", 1),
         Mission("console3", 3), Mission("console_star3", 1), Mission("stars6", 6),
+        Mission("sudoku1", 1), Mission("sudoku_clean", 1),
     )
 
     val ACHIEVEMENTS = listOf(
@@ -66,9 +72,16 @@ object Rewards {
         Achievement("console_first"), Achievement("console_game"), Achievement("console_all"), Achievement("console_perfect"),
         Achievement("level_5"), Achievement("level_10"), Achievement("coins_1000"),
         Achievement("missions_day"), Achievement("spinner"),
+        Achievement("sudoku_first"), Achievement("sudoku_25"), Achievement("sudoku_100"), Achievement("sudoku_expert"),
+        Achievement("sudoku_master"), Achievement("sudoku_daily_7"), Achievement("sudoku_all_packs"),
         Achievement("lucky", secret = true), Achievement("konami", secret = true), Achievement("comeback", secret = true),
+        Achievement("sudoku_flawless", secret = true),
     )
+
+    /** Extra first-solve coins by Sudoku tier (mini, beginner, easy, medium, hard, expert, master, diagonal). */
+    private val SUDOKU_TIER_BONUS = listOf(0, 0, 2, 5, 9, 14, 20, 10)
     private val SECRET_IDS = setOf("konami")
+    private val SUDOKU_PACKS = listOf("mini", "beginner", "easy", "medium", "hard", "expert", "master", "diagonal")
 
     // ---- levels: level L starts at 40 * (L-1)^2 XP
     fun level(xp: Int): Int = 1 + sqrt(xp / 40.0).toInt()
@@ -88,6 +101,8 @@ object Rewards {
     private fun basePay(e: GameEvent): Int = when (e) {
         is GameEvent.PuzzleSolved -> (if (e.firstTime) 10 + 5 * e.stars else 2) + e.bonus
         is GameEvent.ConsoleCleared -> if (e.firstTime) 5 + 3 * e.stars else 1
+        is GameEvent.SudokuSolved ->
+            if (e.firstTime) 8 + 4 * e.stars + SUDOKU_TIER_BONUS.getOrElse(e.tier) { 0 } + (if (e.daily) 15 else 0) else 1
     }
 
     private fun missionGain(id: String, e: GameEvent): Int = when (id) {
@@ -96,7 +111,9 @@ object Rewards {
         "daily" -> if (e is GameEvent.PuzzleSolved && e.daily) 1 else 0
         "console3" -> if (e is GameEvent.ConsoleCleared) 1 else 0
         "console_star3" -> if (e is GameEvent.ConsoleCleared && e.stars == 3) 1 else 0
-        "stars6" -> when (e) { is GameEvent.PuzzleSolved -> e.stars; is GameEvent.ConsoleCleared -> e.stars }
+        "stars6" -> when (e) { is GameEvent.PuzzleSolved -> e.stars; is GameEvent.ConsoleCleared -> e.stars; is GameEvent.SudokuSolved -> e.stars }
+        "sudoku1" -> if (e is GameEvent.SudokuSolved) 1 else 0
+        "sudoku_clean" -> if (e is GameEvent.SudokuSolved && e.stars == 3) 1 else 0
         else -> 0
     }
 
@@ -114,6 +131,11 @@ object Rewards {
         on("console_perfect", byGame.values.any { g -> g.sumOf { it.stars } >= 36 })
         on("level_5", level(r.xp) >= 5); on("level_10", level(r.xp) >= 10)
         on("coins_1000", r.coins >= 1000)
+        on("sudoku_first", p.sudokuSolved >= 1); on("sudoku_25", p.sudokuSolved >= 25); on("sudoku_100", p.sudokuSolved >= 100)
+        on("sudoku_expert", p.sudoku.keys.any { it.startsWith("expert:") })
+        on("sudoku_master", p.sudoku.keys.any { it.startsWith("master:") })
+        on("sudoku_daily_7", p.sudokuDaily.size >= 7)
+        on("sudoku_all_packs", SUDOKU_PACKS.all { pack -> p.sudoku.keys.any { it.startsWith("$pack:") } })
         return out
     }
 
@@ -162,6 +184,7 @@ object Rewards {
         if (cp >= WINS_PER_CHEST) { chests++; r = r.copy(chestProgress = 0) } else r = r.copy(chestProgress = cp)
         r = r.copy(chests = r.chests + chests)
         if (e is GameEvent.PuzzleSolved && e.afterFail) extra += "comeback"
+        if (e is GameEvent.SudokuSolved && e.stars == 3 && e.tier >= 4 && e.tier <= 6) extra += "sudoku_flawless" // hard..master
         return settle(p, before, r, extra, done, chests)
     }
 

@@ -13,6 +13,10 @@ data class PuzzleRecord(
     val solved get() = stars > 0
 }
 
+/** Sudoku level result: best stars and fastest time. */
+@Serializable
+data class SudokuRecord(val stars: Int, val bestSeconds: Int)
+
 /** Console level result: fewest moves ever and best stars. */
 @Serializable
 data class ConsoleRecord(val bestMoves: Int, val stars: Int)
@@ -32,7 +36,21 @@ data class Progress(
     /** Which of today's three daily puzzles are solved (bit per tier), and for which day. */
     val dailyDay: Long? = null,
     val dailyMask: Int = 0,
+    /** Sudoku results keyed "<pack>:<index>". */
+    val sudoku: Map<String, SudokuRecord> = emptyMap(),
+    /** Epoch days on which the Daily Sudoku was solved. */
+    val sudokuDaily: Set<Long> = emptySet(),
 ) {
+    val sudokuSolved get() = sudoku.size + sudokuDaily.size
+
+    fun withSudoku(key: String, stars: Int, seconds: Int): Progress {
+        val old = sudoku[key]
+        val rec = if (old == null) SudokuRecord(stars, seconds) else SudokuRecord(maxOf(old.stars, stars), minOf(old.bestSeconds, seconds))
+        return copy(sudoku = sudoku + (key to rec))
+    }
+
+    fun withSudokuDaily(day: Long) = copy(sudokuDaily = sudokuDaily + day)
+
     fun consoleRecord(game: String, level: Int): ConsoleRecord? = console["$game:$level"]
 
     fun withConsole(game: String, level: Int, moves: Int, stars: Int): Progress {
@@ -105,6 +123,10 @@ data class Progress(
             require(p.streak >= 0 && p.bestStreak >= 0) { "invalid streak" }
             Rewards.validate(p.rewards)
             require(p.freezes in 0..MAX_FREEZES && p.dailyMask in 0..7) { "invalid freezes/daily" }
+            require(p.sudoku.size <= 5_000 && p.sudokuDaily.size <= 20_000) { "too many sudoku records" }
+            require(p.sudoku.all { (k, v) -> k.matches(Regex("[a-z]{1,16}:\\d{1,4}")) && v.stars in 1..3 && v.bestSeconds in 0..360_000 }) {
+                "invalid sudoku record"
+            }
             require(p.console.size <= 1_000) { "too many console records" }
             require(p.console.all { (k, v) -> k.matches(Regex("[a-z]{1,16}:\\d{1,3}")) && v.stars in 1..3 && v.bestMoves in 1..100_000 }) {
                 "invalid console record"

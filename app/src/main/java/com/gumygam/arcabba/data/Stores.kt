@@ -8,6 +8,10 @@ import com.gumygam.arcabba.core.PuzzleFormat
 import com.gumygam.arcabba.core.WorldInfo
 import com.gumygam.arcabba.ui.i18n.AppLanguage
 import com.gumygam.arcabba.ui.theme.ThemeMode
+import com.gumygam.arcabba.core.sudoku.SudokuPack
+import com.gumygam.arcabba.core.sudoku.SudokuPacks
+import com.gumygam.arcabba.core.sudoku.SudokuSave
+import kotlinx.serialization.json.Json
 import java.io.File
 
 /** Bundled puzzles, parsed lazily per world and cached. */
@@ -67,6 +71,10 @@ data class Settings(
     val language: AppLanguage = AppLanguage.SYSTEM,
     /** Shape symbols on colours (accessibility). On by default. */
     val symbols: Boolean = true,
+    /** Sudoku ends after 3 mistakes. */
+    val sudokuMistakeLimit: Boolean = true,
+    /** Placing a digit clears it from the notes of the same row, column and box. */
+    val sudokuAutoRemoveNotes: Boolean = true,
 )
 
 class SettingsStore(context: Context) {
@@ -78,6 +86,8 @@ class SettingsStore(context: Context) {
         haptics = prefs.getBoolean("haptics", true),
         answerSized = prefs.getBoolean("answer_sized", false),
         symbols = prefs.getBoolean("symbols", true),
+        sudokuMistakeLimit = prefs.getBoolean("sudoku_mistake_limit", true),
+        sudokuAutoRemoveNotes = prefs.getBoolean("sudoku_auto_notes", true),
         language = runCatching { AppLanguage.valueOf(prefs.getString("language", "SYSTEM")!!) }.getOrDefault(AppLanguage.SYSTEM),
     )
 
@@ -87,6 +97,40 @@ class SettingsStore(context: Context) {
         .putBoolean("haptics", s.haptics)
         .putBoolean("answer_sized", s.answerSized)
         .putBoolean("symbols", s.symbols)
+        .putBoolean("sudoku_mistake_limit", s.sudokuMistakeLimit)
+        .putBoolean("sudoku_auto_notes", s.sudokuAutoRemoveNotes)
         .putString("language", s.language.name)
         .apply()
+}
+
+/** The 1,000 bundled Sudoku levels (assets/sudoku.json), parsed once on first use. */
+class SudokuRepository(private val context: Context) {
+    val packs: List<SudokuPack> by lazy {
+        SudokuPacks.parse(context.assets.open("sudoku.json").bufferedReader().use { it.readText() })
+    }
+    fun pack(id: String): SudokuPack = packs.first { it.id == id }
+}
+
+/** The one unfinished Sudoku, so leaving the screen never loses work. Written atomically; a bad file is ignored. */
+class SudokuStore(context: Context) {
+    private val file = AtomicFile(File(context.filesDir, "sudoku_save.json"))
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun load(): SudokuSave? = runCatching {
+        val bytes = file.readFully()
+        require(bytes.size < 64_000) // a save is tiny; refuse anything large (CWE-400)
+        json.decodeFromString(SudokuSave.serializer(), bytes.decodeToString())
+    }.getOrNull()
+
+    fun save(s: SudokuSave?) {
+        if (s == null) { file.delete(); return }
+        val out = file.startWrite()
+        try {
+            out.write(json.encodeToString(SudokuSave.serializer(), s).encodeToByteArray())
+            file.finishWrite(out)
+        } catch (e: Exception) {
+            file.failWrite(out)
+            throw e
+        }
+    }
 }

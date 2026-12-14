@@ -37,6 +37,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val progressStore = ProgressStore(app)
     private val settingsStore = SettingsStore(app)
     val feedback = Feedback()
+    val sudokuRepo = com.gumygam.arcabba.data.SudokuRepository(app)
+    private val sudokuStore = com.gumygam.arcabba.data.SudokuStore(app)
+
+    private val _sudokuSave = MutableStateFlow<com.gumygam.arcabba.core.sudoku.SudokuSave?>(null)
+    /** The unfinished Sudoku, if any. */
+    val sudokuSave: StateFlow<com.gumygam.arcabba.core.sudoku.SudokuSave?> = _sudokuSave.asStateFlow()
+
+    private val _sudokuDaily = MutableStateFlow<Pair<Long, com.gumygam.arcabba.core.sudoku.SudokuGenerator.Puzzle>?>(null)
+    /** Today's Daily Sudoku, generated on a background thread from the date. */
+    val sudokuDaily: StateFlow<Pair<Long, com.gumygam.arcabba.core.sudoku.SudokuGenerator.Puzzle>?> = _sudokuDaily.asStateFlow()
 
     private val _progress = MutableStateFlow(progressStore.load())
     val progress: StateFlow<Progress> = _progress.asStateFlow()
@@ -54,6 +64,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             repo.worlds.forEach { repo.puzzles(it.id) }
             _ready.value = true
         }
+        viewModelScope.launch(Dispatchers.IO) {
+            _sudokuSave.value = sudokuStore.load()
+            runCatching { sudokuRepo.packs }
+        }
+        ensureSudokuDaily()
     }
 
     fun today(): LocalDate = LocalDate.now()
@@ -191,6 +206,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Pay for a hint; false when there are not enough coins. */
     fun spend(cost: Int): Boolean = Rewards.spend(_progress.value, cost)?.let { commit(it); true } ?: false
+
+    /** Generate today's Daily Sudoku once per day, off the UI thread. */
+    fun ensureSudokuDaily() {
+        val day = today()
+        if (_sudokuDaily.value?.first == day.toEpochDay()) return
+        viewModelScope.launch(Dispatchers.Default) {
+            val p = com.gumygam.arcabba.core.sudoku.SudokuDaily.puzzle(day.toEpochDay(), day.dayOfWeek.value)
+            _sudokuDaily.value = day.toEpochDay() to p
+        }
+    }
+
+    /** Remember the game in progress (null clears it). */
+    fun saveSudoku(s: com.gumygam.arcabba.core.sudoku.SudokuSave?) {
+        _sudokuSave.value = s
+        viewModelScope.launch(Dispatchers.IO) { runCatching { sudokuStore.save(s) } }
+    }
+
+    /**
+     * Record a solved Sudoku. [key] is "<pack>:<index>" or "daily:<epochDay>".
+     * Returns the coins and rewards earned.
+     */
+    fun finishSudoku(key: String, stars: Int, seconds: Int, tier: com.gumygam.arcabba.core.sudoku.SudokuTier): RewardSummary {
+        val before = _progress.value
+        val today = today()
+        val daily = key.startsWith("daily:")
+        val day = key.substringAfter(':').toLongOrNull() ?: 0L
+        val first = if (daily) day !in before.sudokuDaily else before.sudoku[key] == null
+        var next = if (daily) before.withSudokuDaily(day) else before.withSudoku(key, stars, seconds)
+        next = next.withDailySolved(today)
+        val (np, sum) = Rewards.onEvent(next, GameEvent.SudokuSolved(stars, first, daily, tier.ordinal), today)
+        commit(np)
+        saveSudoku(null)
+        return sum
+    }
 
     companion object { const val MAX_IMPORT_BYTES = 1_000_000 }
 }

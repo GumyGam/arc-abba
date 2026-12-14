@@ -46,11 +46,12 @@ class RewardsTest {
         repeat(4) { i ->
             val (n, s) = solve(p, "p$i", 3, daily = i == 0); p = n; done += s.missions; chests += s.chests
             val (c, s2) = Rewards.onEvent(p.withConsole("keys", i, 5, 3), GameEvent.ConsoleCleared(3, true), d); p = c; done += s2.missions; chests += s2.chests
+            val (k, s3) = Rewards.onEvent(p.withSudoku("easy:$i", 3, 300), GameEvent.SudokuSolved(3, true, false, 2), d); p = k; done += s3.missions; chests += s3.chests
         }
         assertEquals(Rewards.missionsFor(day).map { it.id }.toSet(), done.toSet())
         assertEquals(3, done.size) // each paid exactly once
         assertTrue("missions_day" in p.rewards.achievements)
-        assertEquals(1 + 8 / Rewards.WINS_PER_CHEST, chests) // bonus chest + one per 5 wins
+        assertEquals(1 + 12 / Rewards.WINS_PER_CHEST, chests) // bonus chest + one per 5 wins
         assertEquals(chests, p.rewards.chests)
         assertTrue(Rewards.missionProgress(p.rewards, d).all { (m, v) -> v == m.target })
         assertTrue(Rewards.missionProgress(p.rewards, d.plusDays(1)).all { (_, v) -> v == 0 }) // new day
@@ -87,6 +88,19 @@ class RewardsTest {
         val (_, sum) = Rewards.onEvent(p0, GameEvent.PuzzleSolved(1, true, false, afterFail = true), d)
         assertTrue("comeback" in sum.achievements)
         assertEquals(2, sum.levelUp) // first win crosses 40 XP with the achievement bonuses
+    }
+
+    @Test fun sudokuRewardsAndAchievements() {
+        var p = Progress().withSudoku("expert:0", 3, 400)
+        val (p1, sum) = Rewards.onEvent(p, GameEvent.SudokuSolved(3, true, false, 5), d)
+        assertTrue("sudoku_first" in sum.achievements && "sudoku_expert" in sum.achievements && "sudoku_flawless" in sum.achievements)
+        assertTrue(sum.coins >= 8 + 12 + 14)
+        p = p1
+        for (day in 0L until 7L) p = p.withSudokuDaily(20_000 + day)
+        assertTrue("sudoku_daily_7" in Rewards.onEvent(p, GameEvent.SudokuSolved(2, false, true, 3), d).second.achievements)
+        assertEquals(SudokuRecord(3, 300), Progress().withSudoku("a:1", 2, 500).withSudoku("a:1", 3, 300).sudoku["a:1"])
+        assertEquals(p, Progress.fromJson(p.toJson()))
+        assertThrows(Exception::class.java) { Progress.fromJson("""{"version":1,"sudoku":{"x:1":{"stars":4,"bestSeconds":5}}}""") }
     }
 
     @Test fun rewardsRoundTripValidateAndOldFilesImport() {

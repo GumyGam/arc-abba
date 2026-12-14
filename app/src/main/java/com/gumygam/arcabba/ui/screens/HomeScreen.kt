@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
@@ -84,6 +85,9 @@ data class HomeState(
     val freezes: Int = 0,
     /** Missions, spin and chests stay off the home screen until a new player has a few wins. */
     val showMeta: Boolean = true,
+    val sudokuSolved: Int = 0,
+    val sudokuTotal: Int = 1000,
+    val sudokuDailyDone: Boolean = false,
 )
 
 @Composable
@@ -94,6 +98,7 @@ fun HomeScreen(
     onWorld: (String) -> Unit,
     onSettings: () -> Unit,
     onConsole: () -> Unit = {},
+    onSudoku: () -> Unit = {},
     onRewards: () -> Unit = {},
     onStats: () -> Unit = {},
 ) {
@@ -120,6 +125,7 @@ fun HomeScreen(
             }
         }
         item { RewardsCard(state, onRewards) }
+        item { SudokuCard(state, onSudoku) }
         item { ConsoleCard(state, onConsole) }
         item {
             Text(
@@ -311,6 +317,37 @@ private fun ConsoleCard(state: HomeState, onConsole: () -> Unit) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Outlined.Star, null, tint = LocalArcExtras.current.star, modifier = Modifier.size(18.dp))
                 Text("${state.consoleStars}/${state.consoleMaxStars}", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SudokuCard(state: HomeState, onSudoku: () -> Unit) {
+    val s = LocalStrings.current
+    Card(
+        modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(RoundedCornerShape(18.dp))
+            .pressable(onClick = onSudoku),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(ArcPalette[1]), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.GridOn, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp))
+            }
+            Spacer(Modifier.size(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.sudoku, style = MaterialTheme.typography.titleLarge)
+                Text(s.sudokuTagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.size(8.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    if (state.sudokuDailyDone) Icons.Filled.CheckCircle else Icons.Outlined.Star, null,
+                    tint = if (state.sudokuDailyDone) LocalArcExtras.current.success else LocalArcExtras.current.star,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text("${state.sudokuSolved}/${state.sudokuTotal}", style = MaterialTheme.typography.labelMedium)
             }
         }
     }

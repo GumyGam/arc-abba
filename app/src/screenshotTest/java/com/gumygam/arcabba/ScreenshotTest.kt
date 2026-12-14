@@ -374,14 +374,152 @@ class RewardsFlowTest {
 
     @Test fun spinOnceFromHome() {
         // A brand-new player does not see missions/spin on Home yet; the coin chip opens Rewards.
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("0 coins").fetchSemanticsNodes().isNotEmpty() }
+        // Any coin count: another test in the same JVM may have left progress behind.
+        val chip = androidx.compose.ui.test.SemanticsMatcher("coin chip") {
+            androidx.compose.ui.semantics.SemanticsProperties.ContentDescription in it.config &&
+                it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].any { d -> Regex("\\d+ coins?").matches(d) }
+        }
+        compose.waitUntil(20_000) { compose.onAllNodes(chip).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(compose.onAllNodesWithText("Spin ready").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithContentDescription("0 coins").performClick()
+        compose.onAllNodes(chip)[0].performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Spin").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Spin").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("You won", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(compose.onAllNodesWithText("Spin").fetchSemanticsNodes().isEmpty()) // one spin a day
         compose.onNodeWithText("Come back tomorrow for another spin.").assertExists()
         captureScreenRoboImage("$OUT/34_flow_spin.png")
+    }
+}
+
+private val sudokuPacks = com.gumygam.arcabba.core.sudoku.SudokuPacks.parse(File("src/main/assets/sudoku.json").readText())
+
+private val sudokuNoop = com.gumygam.arcabba.ui.sudoku.SudokuActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+
+private fun sudokuGame(packId: String, idx: Int): com.gumygam.arcabba.core.sudoku.SudokuGame {
+    val pack = sudokuPacks.first { it.id == packId }
+    val lv = pack.levels[idx]
+    return com.gumygam.arcabba.core.sudoku.SudokuGame.start("$packId:$idx", pack.sudokuSpec, lv.givens(), lv.solution())
+}
+
+private fun playState(title: String, g: com.gumygam.arcabba.core.sudoku.SudokuGame, hint: com.gumygam.arcabba.ui.sudoku.HintView? = null,
+                      result: com.gumygam.arcabba.ui.sudoku.SudokuResult? = null) =
+    com.gumygam.arcabba.ui.sudoku.SudokuPlayState(title, g, 3, false, emptySet(), 0, hint, result, false, 120, 0)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class SudokuScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() =
+        onNode(androidx.compose.ui.test.isRoot(), useUnmergedTree = false)
+
+    private fun hub() = com.gumygam.arcabba.ui.sudoku.SudokuHubState(
+        dailyTier = "medium", dailyDone = false, monthDone = setOf(1, 2, 4, 5, 6, 8, 9, 10), daysInMonth = 31, firstWeekday = 2, today = 14,
+        resumeLabel = "Hard · 12 · 4:05",
+        packs = sudokuPacks.mapIndexed { i, p -> com.gumygam.arcabba.ui.sudoku.PackView(p.id, listOf(100, 41, 12, 3, 0, 0, 0, 0)[i], p.levels.size, listOf(270, 110, 30, 7, 0, 0, 0, 0)[i]) },
+        coins = 240,
+    )
+
+    @Test fun sudokuHub() {
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.sudoku.SudokuHubScreen(hub(), {}, {}, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/50_sudoku_hub.png")
+    }
+
+    @Test fun sudokuHubHebrew() {
+        compose.setContent { HebrewRtl { ArcTheme(ThemeMode.LIGHT) { com.gumygam.arcabba.ui.sudoku.SudokuHubScreen(hub().copy(resumeLabel = null, dailyDone = true), {}, {}, {}, {}) } } }
+        compose.onNodeWithText("הסודוקו היומי").assertExists()
+        compose.onRoot().captureRoboImage("$OUT/51_sudoku_hub_hebrew.png")
+    }
+
+    @Test fun sudokuPack() {
+        val recs = List(150) { i -> if (i < 12) com.gumygam.arcabba.core.SudokuRecord(listOf(3, 2, 3, 1)[i % 4], 200 + i * 13) else null }
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.sudoku.SudokuPackScreen("medium", recs, {}, {}) } }
+        compose.onRoot().captureRoboImage("$OUT/52_sudoku_pack.png")
+    }
+
+    @Test fun sudokuPlay() {
+        var g = sudokuGame("medium", 20).autoNotes()
+        val empty = g.values.indices.filter { g.values[it] == 0 }
+        g = g.select(empty[0]).input(g.solution[empty[0]]).first
+        g = g.select(empty[1]).input(g.solution[empty[1]] % 9 + 1).first // a mistake
+        g = g.select(empty[2])
+        repeat(95) { g = g.tick() }
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.sudoku.SudokuPlayScreen(playState("Medium · 21", g), sudokuNoop) } }
+        compose.onNodeWithText("Mistakes 1/3").assertExists()
+        compose.onRoot().captureRoboImage("$OUT/53_sudoku_play.png")
+    }
+
+    @Test fun sudokuHintHebrew() {
+        val g = sudokuGame("easy", 3)
+        val h = g.hint() as com.gumygam.arcabba.core.sudoku.SudokuHint.Place
+        val he = com.gumygam.arcabba.ui.i18n.He
+        val view = com.gumygam.arcabba.ui.sudoku.HintView(he.techName(h.tech.name),
+            he.hintPlace(h.tech.name, h.house?.let { he.houseName(it.kind.name, it.index) }, h.digit),
+            h.house?.cells?.toSet() ?: emptySet(), h.cell)
+        compose.setContent { HebrewRtl { ArcTheme(ThemeMode.LIGHT) { com.gumygam.arcabba.ui.sudoku.SudokuPlayScreen(playState("קל · 4", g.select(h.cell), hint = view), sudokuNoop) } } }
+        compose.onNodeWithText("למלא").assertExists()
+        compose.onRoot().captureRoboImage("$OUT/54_sudoku_hint_hebrew.png")
+    }
+
+    @Test fun sudokuDiagonalAndMini() {
+        compose.setContent { ArcTheme(ThemeMode.LIGHT) { com.gumygam.arcabba.ui.sudoku.SudokuPlayScreen(playState("Diagonal · 1", sudokuGame("diagonal", 0).select(40)), sudokuNoop) } }
+        compose.onRoot().captureRoboImage("$OUT/55_sudoku_diagonal.png")
+    }
+
+    @Test fun sudokuMiniResult() {
+        val r = com.gumygam.arcabba.ui.sudoku.SudokuResult(3, 141, true, 20, listOf("Mission done: Solve a Sudoku"), true, null)
+        compose.setContent { ArcTheme(ThemeMode.DARK) { com.gumygam.arcabba.ui.sudoku.SudokuPlayScreen(playState("Mini 6×6 · 1", sudokuGame("mini", 0), result = r), sudokuNoop) } }
+        compose.onNodeWithText("Next level").assertExists()
+        captureScreenRoboImage("$OUT/56_sudoku_result.png")
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun HebrewRtl(content: @androidx.compose.runtime.Composable () -> Unit) =
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.gumygam.arcabba.ui.i18n.LocalStrings provides com.gumygam.arcabba.ui.i18n.He,
+            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+        ) { content() }
+}
+
+/** Real app: Home -> Sudoku -> Mini pack -> level 1, solved by tapping cells and digits; progress, coins and save are updated. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class SudokuFlowTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun descStarts(prefix: String) = androidx.compose.ui.test.SemanticsMatcher("desc starts with $prefix") {
+        (if (androidx.compose.ui.semantics.SemanticsProperties.ContentDescription in it.config) it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription] else emptyList()).firstOrNull()?.startsWith(prefix) == true
+    }
+
+    @Test fun solveFirstMini() {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sudoku").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sudoku").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Mini 6×6").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Mini 6×6").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(descStarts("Puzzle 1,")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(descStarts("Puzzle 1,")).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(descStarts("Row 1, column 1,")).fetchSemanticsNodes().isNotEmpty() }
+        captureScreenRoboImage("$OUT/57_flow_sudoku_start.png")
+
+        val lv = sudokuPacks.first { it.id == "mini" }.levels[0]
+        val givens = lv.givens(); val sol = lv.solution()
+        // One wrong digit first: it is counted and shown, then fixed.
+        val first = givens.indices.first { givens[it] == 0 }
+        compose.onNode(descStarts("Row ${first / 6 + 1}, column ${first % 6 + 1},")).performClick()
+        compose.onNode(descStarts("${sol[first] % 6 + 1}, ")).performClick()
+        compose.onNodeWithText("Mistakes 1/3").assertExists()
+        for (c in givens.indices) if (givens[c] == 0) {
+            compose.onNode(descStarts("Row ${c / 6 + 1}, column ${c % 6 + 1},")).performClick()
+            compose.onNode(descStarts("${sol[c]}, ")).performClick()
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Next level").fetchSemanticsNodes().isNotEmpty() }
+        captureScreenRoboImage("$OUT/58_flow_sudoku_solved.png")
+        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.gumygam.arcabba.ui.AppViewModel::class.java]
+        val rec = vm.progress.value.sudoku["mini:0"]!!
+        assertTrue(rec.stars == 2) // one mistake
+        assertTrue(vm.progress.value.rewards.coins > 0)
+        assertTrue(vm.sudokuSave.value == null) // a solved game leaves no save behind
     }
 }
