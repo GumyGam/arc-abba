@@ -256,6 +256,86 @@ abstract class Strings {
     /** Calendar header, starting from the first day of the week. */
     abstract val weekdayInitials: List<String>
     abstract val weekStartsSunday: Boolean
+
+    // arcade
+    abstract val arcade: String
+    abstract val arcadeTagline: String
+    abstract val diveName: String
+    abstract val diveTagline: String
+    abstract val runnerName: String
+    abstract val runnerTagline: String
+    abstract val bgName: String
+    abstract val bgTagline: String
+    abstract val collection: String
+    abstract val collectionTagline: String
+    abstract val newFish: String
+    abstract val bagFull: String
+    abstract val airPlus: String
+    abstract val air: String
+    abstract fun airLeft(n: Int): String
+    abstract fun metres(n: Int): String
+    abstract val tooDeep: String
+    abstract val lowAir: String
+    abstract val diveHelp: String
+    abstract val netButton: String
+    abstract fun pearls(n: Int): String
+    abstract fun diveStats(best: Int, dives: Int): String
+    abstract val diveStart: String
+    abstract val gear: String
+    abstract val fishBook: String
+    abstract fun gearName(id: String): String
+    abstract fun gearDesc(id: String): String
+    abstract val maxed: String
+    abstract fun fishName(id: String): String
+    abstract val unknownFish: String
+    abstract fun depthRange(a: Int, b: Int): String
+    abstract val diveGreat: String
+    abstract val diveBlackout: String
+    abstract val diveBlackoutBody: String
+    abstract val diveEmpty: String
+    abstract fun diveSummary(pearls: Int, depth: Int): String
+    abstract fun newSpecies(names: String): String
+    abstract val diveAgain: String
+    abstract fun percentDone(n: Int): String
+    abstract fun attempt(n: Int): String
+    abstract val runnerHelp: String
+    abstract fun runnerLevelName(i: Int): String
+    abstract fun runnerLevelDesc(n: Int, best: Int, unlocked: Boolean): String
+    abstract fun bpm(n: Int): String
+    abstract val runnerCleared: String
+    abstract fun runnerSummary(gems: Int, attempts: Int): String
+    abstract val backToMenu: String
+    abstract fun bgBoardDesc(you: Int, them: Int): String
+    abstract fun bgMode(mode: String): String
+    abstract fun bgModeDesc(mode: String): String
+    abstract fun winsCount(n: Int): String
+    abstract val bgRules: String
+    abstract fun pips(n: Int): String
+    abstract fun offCount(n: Int): String
+    abstract val doneWord: String
+    abstract val rollDice: String
+    abstract val you: String
+    abstract val computer: String
+    abstract val player1: String
+    abstract val player2: String
+    abstract val noMoves: String
+    abstract val yourMove: String
+    abstract val bgWin: String
+    abstract val bgLose: String
+    abstract fun bgWinner(name: String): String
+    abstract fun bgPoints(points: Int): String
+    abstract fun slotName(slot: String): String
+    abstract fun cosmeticName(id: String): String
+    abstract val inUse: String
+    abstract val useIt: String
+    abstract fun unlockBy(achievement: String): String
+    abstract val secretUnlock: String
+    abstract val dailyGift: String
+    abstract fun giftDay(n: Int): String
+    abstract val claim: String
+    abstract val giftTomorrow: String
+    abstract val tapToOpen: String
+    abstract fun levelUpTo(level: Int): String
 }
 
 object En : Strings() {
@@ -422,6 +502,10 @@ object En : Strings() {
         "stars6" -> "Earn 6 stars"
         "sudoku1" -> "Solve a Sudoku"
         "sudoku_clean" -> "Solve a Sudoku with no mistakes or hints"
+        "dive1" -> "Bring fish home from a dive"
+        "fish8" -> "Catch 8 fish"
+        "runner1" -> "Clear a Beat Hop level"
+        "bg1" -> "Win a game of Backgammon"
         else -> id
     }
     override val missionsBonus = "Finish all three for a bonus chest."
@@ -437,6 +521,12 @@ object En : Strings() {
         "sudoku_first" -> "First grid"; "sudoku_25" -> "Number cruncher"; "sudoku_100" -> "Sudoku centurion"
         "sudoku_expert" -> "Expert eye"; "sudoku_master" -> "Sudoku master"; "sudoku_daily_7" -> "Week of numbers"
         "sudoku_all_packs" -> "Grand tour"; "sudoku_flawless" -> "Clean sheet"
+        "dive_first" -> "First splash"; "fish_25" -> "Fisher"; "book_half" -> "Naturalist"; "book_full" -> "Marine biologist"
+        "deep_120" -> "Into the abyss"; "gear_max" -> "Top gear"
+        "runner_first" -> "On the beat"; "runner_half" -> "Half way there"; "runner_all" -> "Beat master"; "runner_gems" -> "Gem hunter"
+        "bg_first" -> "First bear-off"; "bg_10" -> "Board regular"; "bg_hard" -> "Giant slayer"; "bg_gammon" -> "Gammon!"
+        "collector" -> "Collector"; "gift_7" -> "Seven gifts"
+        "abba_poke" -> "Stop poking me!"; "golden_fish" -> "The golden fish"; "boxcars" -> "Boxcars"; "persistent" -> "Never give up"
         else -> id
     }
     override fun achievementDesc(id: String) = when (id) {
@@ -454,6 +544,15 @@ object En : Strings() {
         "sudoku_expert" -> "Solve an Expert Sudoku"; "sudoku_master" -> "Solve a Master Sudoku"
         "sudoku_daily_7" -> "Solve 7 Daily Sudoku"; "sudoku_all_packs" -> "Solve a Sudoku in every pack"
         "sudoku_flawless" -> "Solve a Hard or harder Sudoku with no mistakes or hints"
+        "dive_first" -> "Finish your first dive"; "fish_25" -> "Catch 25 fish"; "book_half" -> "Find 6 kinds of fish"
+        "book_full" -> "Find all 12 kinds of fish"; "deep_120" -> "Dive to 120 metres"; "gear_max" -> "Upgrade one piece of gear to the top"
+        "runner_first" -> "Clear a Beat Hop level"; "runner_half" -> "Clear 4 Beat Hop levels"; "runner_all" -> "Clear all 8 Beat Hop levels"
+        "runner_gems" -> "Collect every gem in Beat Hop"
+        "bg_first" -> "Win a game of Backgammon"; "bg_10" -> "Win 10 games against the computer"; "bg_hard" -> "Beat the computer on Hard"
+        "bg_gammon" -> "Win with a gammon against the computer"
+        "collector" -> "Buy 6 skins"; "gift_7" -> "Claim 7 daily gifts"
+        "abba_poke" -> "Tap Abba seven times"; "golden_fish" -> "Catch the golden fish"; "boxcars" -> "Roll double six twice in one game"
+        "persistent" -> "Crash 50 times in Beat Hop"
         else -> ""
     }
     override val secretAchievement = "Secret"
@@ -576,6 +675,104 @@ object En : Strings() {
     override val preparing = "Preparing…"
     override val weekdayInitials = listOf("M", "T", "W", "T", "F", "S", "S")
     override val weekStartsSunday = false
+
+    override val arcade = "Arcade"
+    override val arcadeTagline = "Three action games: dive, jump and roll the dice."
+    override val diveName = "Reef Dive"
+    override val diveTagline = "Dive deep, catch fish in bubbles, and get back before the air runs out."
+    override val runnerName = "Beat Hop"
+    override val runnerTagline = "One tap. Jump on the beat. Don't touch the shards."
+    override val bgName = "Backgammon"
+    override val bgTagline = "The classic board game, against the computer or a friend."
+    override val collection = "Collection"
+    override val collectionTagline = "Skins for your hero, diver, board and dice."
+    override val newFish = "NEW!"
+    override val bagFull = "Bag full"
+    override val airPlus = "+air"
+    override val air = "AIR"
+    override fun airLeft(n: Int) = "Air left: $n seconds"
+    override fun metres(n: Int) = "$n m"
+    override val tooDeep = "Too deep for this suit: air runs out faster!"
+    override val lowAir = "Low air. Swim up!"
+    override val diveHelp = "Drag to swim. Hold the round button to shoot bubbles."
+    override val netButton = "Shoot bubbles"
+    override fun pearls(n: Int) = "$n pearls"
+    override fun diveStats(best: Int, dives: Int) = "Deepest: $best m · Dives: $dives"
+    override val diveStart = "Dive!"
+    override val gear = "Gear"
+    override val fishBook = "Fish book"
+    override fun gearName(id: String) = when (id) {
+        "tank" -> "Air tank"; "fins" -> "Fins"; "net" -> "Bubble net"; "bag" -> "Fish bag"; "suit" -> "Diving suit"; else -> id
+    }
+    override fun gearDesc(id: String) = when (id) {
+        "tank" -> "More air for longer dives."; "fins" -> "Swim faster."; "net" -> "Shoots faster, further and harder."
+        "bag" -> "Carry more fish."; "suit" -> "Dive deeper safely."; else -> ""
+    }
+    override val maxed = "MAX"
+    override fun fishName(id: String) = when (id) {
+        "sardine" -> "Sardine"; "clownfish" -> "Clownfish"; "bluetang" -> "Blue tang"; "butterfly" -> "Butterflyfish"
+        "puffer" -> "Pufferfish"; "parrotfish" -> "Parrotfish"; "angelfish" -> "Angelfish"; "tuna" -> "Tuna"
+        "lionfish" -> "Lionfish"; "lanternfish" -> "Lanternfish"; "swordfish" -> "Swordfish"; "anglerfish" -> "Anglerfish"
+        "golden" -> "Golden fish"; else -> id
+    }
+    override val unknownFish = "???"
+    override fun depthRange(a: Int, b: Int) = "$a–$b m"
+    override val diveGreat = "Great dive!"
+    override val diveBlackout = "Out of air!"
+    override val diveBlackoutBody = "You were pulled up in time, but half the catch got away."
+    override val diveEmpty = "No catch this time"
+    override fun diveSummary(pearls: Int, depth: Int) = "$pearls pearls · deepest $depth m"
+    override fun newSpecies(names: String) = "New in the fish book: $names"
+    override val diveAgain = "Dive again"
+    override fun percentDone(n: Int) = "$n percent done"
+    override fun attempt(n: Int) = "Attempt $n"
+    override val runnerHelp = "Tap to jump. Hold to keep jumping."
+    override fun runnerLevelName(i: Int) =
+        listOf("First Steps", "Night Drive", "Mint Rush", "Sunset Run", "Gold Line", "Deep Violet", "Red Alert", "Final Glitch").getOrElse(i) { "${i + 1}" }
+    override fun runnerLevelDesc(n: Int, best: Int, unlocked: Boolean) = "Level $n, " + if (unlocked) "best $best percent" else "locked"
+    override fun bpm(n: Int) = "$n BPM"
+    override val runnerCleared = "Level complete!"
+    override fun runnerSummary(gems: Int, attempts: Int) = "Gems $gems/3 · Attempts $attempts"
+    override val backToMenu = "Back"
+    override fun bgBoardDesc(you: Int, them: Int) = "Backgammon board. Your pips: $you. Opponent's pips: $them."
+    override fun bgMode(mode: String) = when (mode) { "easy" -> "Easy"; "medium" -> "Medium"; "hard" -> "Hard"; else -> "Two players" }
+    override fun bgModeDesc(mode: String) = when (mode) {
+        "easy" -> "A relaxed opponent that makes mistakes."; "medium" -> "Plays solid, sensible moves."
+        "hard" -> "Thinks about your best reply."; else -> "Pass the phone and play a friend."
+    }
+    override fun winsCount(n: Int) = if (n == 1) "1 win" else "$n wins"
+    override val bgRules = "Move all 15 of your checkers into your home (bottom right) and take them off before your opponent does. Each die is one move; doubles give four moves. Land on a single enemy checker to send it to the bar. A point with two or more enemy checkers is blocked. No doubling cube."
+    override fun pips(n: Int) = "$n pips"
+    override fun offCount(n: Int) = "$n/15"
+    override val doneWord = "Done"
+    override val rollDice = "Roll"
+    override val you = "You"
+    override val computer = "Computer"
+    override val player1 = "Player 1"
+    override val player2 = "Player 2"
+    override val noMoves = "No legal move. The turn passes."
+    override val yourMove = "Tap a glowing checker, then where it should go."
+    override val bgWin = "You win!"
+    override val bgLose = "The computer wins"
+    override fun bgWinner(name: String) = "$name wins!"
+    override fun bgPoints(points: Int) = when (points) { 2 -> "Gammon! Double win."; 3 -> "Backgammon! Triple win."; else -> "A clean win." }
+    override fun slotName(slot: String) = when (slot) { "hero" -> "Beat Hop hero"; "suit" -> "Diving suit"; "board" -> "Backgammon board"; else -> "Dice" }
+    override fun cosmeticName(id: String) = when (id) {
+        "hero_sky" -> "Sky"; "hero_sun" -> "Sun"; "hero_mint" -> "Mint"; "hero_berry" -> "Berry"; "hero_ember" -> "Ember"; "hero_glitch" -> "Glitch"
+        "suit_orange" -> "Orange"; "suit_teal" -> "Teal"; "suit_pink" -> "Pink"; "suit_violet" -> "Violet"; "suit_gold" -> "Gold"
+        "board_classic" -> "Classic"; "board_ocean" -> "Ocean"; "board_neon" -> "Neon"; "board_royal" -> "Royal"
+        "dice_ivory" -> "Ivory"; "dice_ruby" -> "Ruby"; "dice_onyx" -> "Onyx"; "dice_gold" -> "Gold"; else -> id
+    }
+    override val inUse = "In use"
+    override val useIt = "Use"
+    override fun unlockBy(achievement: String) = "Unlock with: $achievement"
+    override val secretUnlock = "A secret unlocks this"
+    override val dailyGift = "Daily gift"
+    override fun giftDay(n: Int) = "Day $n"
+    override val claim = "Claim"
+    override val giftTomorrow = "Next gift tomorrow."
+    override val tapToOpen = "Tap the chest to open it"
+    override fun levelUpTo(level: Int) = "Level up! You are now level $level."
 }
 
 object He : Strings() {
@@ -761,6 +958,10 @@ object He : Strings() {
         "stars6" -> "לצבור 6 כוכבים"
         "sudoku1" -> "לפתור סודוקו"
         "sudoku_clean" -> "לפתור סודוקו בלי טעויות ובלי רמזים"
+        "dive1" -> "לחזור מצלילה עם דגים"
+        "fish8" -> "לתפוס 8 דגים"
+        "runner1" -> "להשלים שלב בקפיצת קצב"
+        "bg1" -> "לנצח במשחק שש-בש"
         else -> id
     }
     override val missionsBonus = "השלמת שלוש המשימות מזכה בתיבת בונוס."
@@ -776,6 +977,12 @@ object He : Strings() {
         "sudoku_first" -> "לוח ראשון"; "sudoku_25" -> "מכונת מספרים"; "sudoku_100" -> "מאה לוחות"
         "sudoku_expert" -> "עין של מומחה"; "sudoku_master" -> "מאסטר סודוקו"; "sudoku_daily_7" -> "שבוע של מספרים"
         "sudoku_all_packs" -> "המסע הגדול"; "sudoku_flawless" -> "דף נקי"
+        "dive_first" -> "טבילה ראשונה"; "fish_25" -> "דיג רציני"; "book_half" -> "חוקר טבע"; "book_full" -> "ביולוגיה ימית"
+        "deep_120" -> "אל התהום"; "gear_max" -> "ציוד על"
+        "runner_first" -> "על הקצב"; "runner_half" -> "חצי הדרך"; "runner_all" -> "מאסטר הקצב"; "runner_gems" -> "ציד יהלומים"
+        "bg_first" -> "ניצחון ראשון בלוח"; "bg_10" -> "אורח קבוע בלוח"; "bg_hard" -> "ניצחון על הענק"; "bg_gammon" -> "מארס!"
+        "collector" -> "אספנות"; "gift_7" -> "שבע מתנות"
+        "abba_poke" -> "די לדגדג!"; "golden_fish" -> "דג הזהב"; "boxcars" -> "שש-שש"; "persistent" -> "לא מוותרים"
         else -> id
     }
     override fun achievementDesc(id: String) = when (id) {
@@ -793,6 +1000,15 @@ object He : Strings() {
         "sudoku_expert" -> "פתרון סודוקו ברמת מומחים"; "sudoku_master" -> "פתרון סודוקו ברמת מאסטר"
         "sudoku_daily_7" -> "פתרון 7 סודוקו יומיים"; "sudoku_all_packs" -> "פתרון סודוקו בכל אחת מהחבילות"
         "sudoku_flawless" -> "פתרון סודוקו קשה או יותר בלי טעויות ובלי רמזים"
+        "dive_first" -> "סיום הצלילה הראשונה"; "fish_25" -> "תפיסת 25 דגים"; "book_half" -> "גילוי 6 מיני דגים"
+        "book_full" -> "גילוי כל 12 מיני הדגים"; "deep_120" -> "צלילה לעומק 120 מטר"; "gear_max" -> "שדרוג פריט ציוד אחד עד הסוף"
+        "runner_first" -> "השלמת שלב בקפיצת קצב"; "runner_half" -> "השלמת 4 שלבים בקפיצת קצב"; "runner_all" -> "השלמת כל 8 השלבים בקפיצת קצב"
+        "runner_gems" -> "איסוף כל היהלומים בקפיצת קצב"
+        "bg_first" -> "ניצחון במשחק שש-בש"; "bg_10" -> "10 ניצחונות מול המחשב"; "bg_hard" -> "ניצחון על המחשב ברמה קשה"
+        "bg_gammon" -> "ניצחון במארס מול המחשב"
+        "collector" -> "קניית 6 מראות"; "gift_7" -> "קבלת 7 מתנות יומיות"
+        "abba_poke" -> "שבע נגיעות ב-Abba"; "golden_fish" -> "תפיסת דג הזהב"; "boxcars" -> "פעמיים שש-שש באותו משחק"
+        "persistent" -> "50 התרסקויות בקפיצת קצב"
         else -> ""
     }
     override val secretAchievement = "הישג סודי"
@@ -919,6 +1135,104 @@ object He : Strings() {
     override val preparing = "בהכנה…"
     override val weekdayInitials = listOf("א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳")
     override val weekStartsSunday = true
+
+    override val arcade = "ארקייד"
+    override val arcadeTagline = "שלושה משחקי פעולה: צלילה, קפיצות וקוביות."
+    override val diveName = "צלילה בשונית"
+    override val diveTagline = "לצלול לעומק, לתפוס דגים בבועות ולחזור לפני שהאוויר נגמר."
+    override val runnerName = "קפיצת קצב"
+    override val runnerTagline = "נגיעה אחת. לקפוץ לפי הקצב. לא לגעת בקוצים."
+    override val bgName = "שש-בש"
+    override val bgTagline = "משחק הלוח הקלאסי, מול המחשב או מול חבר או חברה."
+    override val collection = "אוסף"
+    override val collectionTagline = "מראות חדשים לדמות, לצוללן, ללוח ולקוביות."
+    override val newFish = "חדש!"
+    override val bagFull = "התיק מלא"
+    override val airPlus = "+אוויר"
+    override val air = "אוויר"
+    override fun airLeft(n: Int) = "נשאר אוויר ל-$n שניות"
+    override fun metres(n: Int) = "$n מ׳"
+    override val tooDeep = "עמוק מדי לחליפה הזו: האוויר נגמר מהר יותר!"
+    override val lowAir = "האוויר עומד להיגמר. למעלה!"
+    override val diveHelp = "גרירה כדי לשחות. לחיצה ארוכה על הכפתור העגול יורה בועות."
+    override val netButton = "ירי בועות"
+    override fun pearls(n: Int) = "$n פנינים"
+    override fun diveStats(best: Int, dives: Int) = "שיא עומק: $best מ׳ · צלילות: $dives"
+    override val diveStart = "לצלול!"
+    override val gear = "ציוד"
+    override val fishBook = "ספר הדגים"
+    override fun gearName(id: String) = when (id) {
+        "tank" -> "מכל אוויר"; "fins" -> "סנפירים"; "net" -> "רשת בועות"; "bag" -> "תיק דגים"; "suit" -> "חליפת צלילה"; else -> id
+    }
+    override fun gearDesc(id: String) = when (id) {
+        "tank" -> "יותר אוויר לצלילות ארוכות."; "fins" -> "שחייה מהירה יותר."; "net" -> "יורה מהר יותר, רחוק יותר וחזק יותר."
+        "bag" -> "מקום ליותר דגים."; "suit" -> "צלילה בטוחה לעומק רב יותר."; else -> ""
+    }
+    override val maxed = "מקסימום"
+    override fun fishName(id: String) = when (id) {
+        "sardine" -> "סרדין"; "clownfish" -> "דג ליצן"; "bluetang" -> "דג מנתח כחול"; "butterfly" -> "דג פרפר"
+        "puffer" -> "אבו־נפחא"; "parrotfish" -> "דג תוכי"; "angelfish" -> "דג מלאך"; "tuna" -> "טונה"
+        "lionfish" -> "זהרון"; "lanternfish" -> "דג פנס"; "swordfish" -> "דג חרב"; "anglerfish" -> "דג חכאי"
+        "golden" -> "דג הזהב"; else -> id
+    }
+    override val unknownFish = "טרם נתפס"
+    override fun depthRange(a: Int, b: Int) = "$a–$b מ׳"
+    override val diveGreat = "צלילה מעולה!"
+    override val diveBlackout = "נגמר האוויר!"
+    override val diveBlackoutBody = "החילוץ הגיע בזמן, אבל חצי מהשלל ברח."
+    override val diveEmpty = "הפעם בלי שלל"
+    override fun diveSummary(pearls: Int, depth: Int) = "$pearls פנינים · עומק מרבי $depth מ׳"
+    override fun newSpecies(names: String) = "חדש בספר הדגים: $names"
+    override val diveAgain = "צלילה נוספת"
+    override fun percentDone(n: Int) = "הושלמו $n אחוזים"
+    override fun attempt(n: Int) = "ניסיון $n"
+    override val runnerHelp = "נגיעה כדי לקפוץ. החזקה כדי להמשיך לקפוץ."
+    override fun runnerLevelName(i: Int) =
+        listOf("צעדים ראשונים", "נסיעת לילה", "ריצת מנטה", "ריצת שקיעה", "קו הזהב", "סגול עמוק", "אזעקה אדומה", "הגליץ׳ האחרון").getOrElse(i) { "${i + 1}" }
+    override fun runnerLevelDesc(n: Int, best: Int, unlocked: Boolean) = "שלב $n, " + if (unlocked) "שיא $best אחוזים" else "נעול"
+    override fun bpm(n: Int) = "$n BPM"
+    override val runnerCleared = "השלב הושלם!"
+    override fun runnerSummary(gems: Int, attempts: Int) = "יהלומים $gems/3 · ניסיונות $attempts"
+    override val backToMenu = "חזרה"
+    override fun bgBoardDesc(you: Int, them: Int) = "לוח שש-בש. הנקודות שלך: $you. הנקודות של היריב: $them."
+    override fun bgMode(mode: String) = when (mode) { "easy" -> "קל"; "medium" -> "בינוני"; "hard" -> "קשה"; else -> "שני שחקנים" }
+    override fun bgModeDesc(mode: String) = when (mode) {
+        "easy" -> "יריב רגוע שעושה טעויות."; "medium" -> "משחק מהלכים יציבים והגיוניים."
+        "hard" -> "חושב גם על התשובה הטובה ביותר שלך."; else -> "מעבירים את הטלפון ומשחקים יחד."
+    }
+    override fun winsCount(n: Int) = if (n == 1) "ניצחון אחד" else "$n ניצחונות"
+    override val bgRules = "המטרה: להביא את כל 15 האבנים לבית (מימין למטה) ולהוציא אותן מהלוח לפני היריב. כל קובייה היא מהלך אחד; דאבל נותן ארבעה מהלכים. נחיתה על אבן בודדת של היריב שולחת אותה לבר. משבצת עם שתי אבני יריב או יותר חסומה. בלי קוביית הכפלה."
+    override fun pips(n: Int) = "$n נק׳"
+    override fun offCount(n: Int) = "$n/15"
+    override val doneWord = "סיום"
+    override val rollDice = "הטלה"
+    override val you = "את/ה"
+    override val computer = "המחשב"
+    override val player1 = "שחקן 1"
+    override val player2 = "שחקן 2"
+    override val noMoves = "אין מהלך חוקי. התור עובר."
+    override val yourMove = "נגיעה באבן זוהרת, ואז במקום שאליו היא תעבור."
+    override val bgWin = "ניצחון!"
+    override val bgLose = "המחשב ניצח"
+    override fun bgWinner(name: String) = "$name – ניצחון!"
+    override fun bgPoints(points: Int) = when (points) { 2 -> "מארס! ניצחון כפול."; 3 -> "מארס טורקי! ניצחון משולש."; else -> "ניצחון נקי." }
+    override fun slotName(slot: String) = when (slot) { "hero" -> "הדמות בקפיצת קצב"; "suit" -> "חליפת צלילה"; "board" -> "לוח שש-בש"; else -> "קוביות" }
+    override fun cosmeticName(id: String) = when (id) {
+        "hero_sky" -> "שמיים"; "hero_sun" -> "שמש"; "hero_mint" -> "מנטה"; "hero_berry" -> "פטל"; "hero_ember" -> "גחלת"; "hero_glitch" -> "גליץ׳"
+        "suit_orange" -> "כתום"; "suit_teal" -> "טורקיז"; "suit_pink" -> "ורוד"; "suit_violet" -> "סגול"; "suit_gold" -> "זהב"
+        "board_classic" -> "קלאסי"; "board_ocean" -> "אוקיינוס"; "board_neon" -> "ניאון"; "board_royal" -> "מלכותי"
+        "dice_ivory" -> "שנהב"; "dice_ruby" -> "אודם"; "dice_onyx" -> "אוניקס"; "dice_gold" -> "זהב"; else -> id
+    }
+    override val inUse = "בשימוש"
+    override val useIt = "לבחור"
+    override fun unlockBy(achievement: String) = "נפתח עם ההישג: $achievement"
+    override val secretUnlock = "נפתח בעזרת סוד"
+    override val dailyGift = "מתנה יומית"
+    override fun giftDay(n: Int) = "יום $n"
+    override val claim = "לקבל"
+    override val giftTomorrow = "המתנה הבאה מחר."
+    override val tapToOpen = "נגיעה בתיבה פותחת אותה"
+    override fun levelUpTo(level: Int) = "עלית רמה! הרמה שלך עכשיו: $level."
 }
 
 /** SYSTEM follows the phone: Hebrew if the device language is Hebrew (reported as "iw" or "he"), else English. */

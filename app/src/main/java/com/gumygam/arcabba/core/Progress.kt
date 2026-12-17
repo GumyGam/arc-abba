@@ -40,6 +40,8 @@ data class Progress(
     val sudoku: Map<String, SudokuRecord> = emptyMap(),
     /** Epoch days on which the Daily Sudoku was solved. */
     val sudokuDaily: Set<Long> = emptySet(),
+    /** Arcade games, skins and the daily gift. */
+    val arcade: com.gumygam.arcabba.core.arcade.ArcadeState = com.gumygam.arcabba.core.arcade.ArcadeState(),
 ) {
     val sudokuSolved get() = sudoku.size + sudokuDaily.size
 
@@ -122,6 +124,7 @@ data class Progress(
             require(p.records.values.all { it.stars in 0..3 }) { "invalid star count" }
             require(p.streak >= 0 && p.bestStreak >= 0) { "invalid streak" }
             Rewards.validate(p.rewards)
+            com.gumygam.arcabba.core.arcade.Arcade.validate(p.arcade)
             require(p.freezes in 0..MAX_FREEZES && p.dailyMask in 0..7) { "invalid freezes/daily" }
             require(p.sudoku.size <= 5_000 && p.sudokuDaily.size <= 20_000) { "too many sudoku records" }
             require(p.sudoku.all { (k, v) -> k.matches(Regex("[a-z]{1,16}:\\d{1,4}")) && v.stars in 1..3 && v.bestSeconds in 0..360_000 }) {

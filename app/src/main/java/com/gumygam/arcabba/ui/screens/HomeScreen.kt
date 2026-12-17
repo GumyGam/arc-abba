@@ -33,6 +33,10 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
@@ -101,6 +105,8 @@ fun HomeScreen(
     onSudoku: () -> Unit = {},
     onRewards: () -> Unit = {},
     onStats: () -> Unit = {},
+    onArcade: () -> Unit = {},
+    onPoke: () -> Boolean = { false },
 ) {
     val s = LocalStrings.current
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -110,7 +116,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item { Header(onSettings, state.coins, onRewards) }
+        item { Header(onSettings, state.coins, onRewards, onPoke) }
         item { StatsRow(state, onStats) }
         item { DailyCard(state, onDaily) }
         if (state.continueLabel != null) item {
@@ -124,6 +130,7 @@ fun HomeScreen(
                 Text(s.continueTo(state.continueLabel), style = MaterialTheme.typography.labelLarge)
             }
         }
+        item { com.gumygam.arcabba.ui.arcade.ArcadeBanner(onArcade) }
         item { RewardsCard(state, onRewards) }
         item { SudokuCard(state, onSudoku) }
         item { ConsoleCard(state, onConsole) }
@@ -143,10 +150,25 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Header(onSettings: () -> Unit, coins: Int, onRewards: () -> Unit) {
+private fun Header(onSettings: () -> Unit, coins: Int, onRewards: () -> Unit, onPoke: () -> Boolean) {
     val s = LocalStrings.current
+    val fx = com.gumygam.arcabba.ui.fx.LocalFx.current
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    // Easter egg: Abba hops when tapped, and the seventh tap is rewarded once.
+    var pokes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var happyUntil by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var at by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    androidx.compose.runtime.LaunchedEffect(pokes) { if (pokes > 0) { kotlinx.coroutines.delay(1400); happyUntil = pokes } }
     Row(Modifier.fillMaxWidth().widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically) {
-        Abba(Mood.IDLE, 44.dp)
+        Abba(
+            if (pokes > happyUntil) Mood.HAPPY else Mood.IDLE, 44.dp,
+            Modifier.onGloballyPositioned { at = it.boundsInRoot().center }
+                .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+                    pokes++
+                    fx.sparkle(at, 6, px = density)
+                    if (pokes % 7 == 0 && onPoke()) fx.confetti(at, 90, density)
+                },
+        )
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text("ARC-Abba", style = MaterialTheme.typography.displaySmall)
@@ -156,7 +178,7 @@ private fun Header(onSettings: () -> Unit, coins: Int, onRewards: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        CoinChip(coins, Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onRewards))
+        CoinChip(coins, Modifier.onGloballyPositioned { fx.coinTarget = it.boundsInRoot().center }.clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onRewards))
         IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, s.settings) }
     }
 }

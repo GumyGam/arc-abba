@@ -47,11 +47,14 @@ class RewardsTest {
             val (n, s) = solve(p, "p$i", 3, daily = i == 0); p = n; done += s.missions; chests += s.chests
             val (c, s2) = Rewards.onEvent(p.withConsole("keys", i, 5, 3), GameEvent.ConsoleCleared(3, true), d); p = c; done += s2.missions; chests += s2.chests
             val (k, s3) = Rewards.onEvent(p.withSudoku("easy:$i", 3, 300), GameEvent.SudokuSolved(3, true, false, 2), d); p = k; done += s3.missions; chests += s3.chests
+            for (e in listOf(GameEvent.DiveDone(8, 40, 1), GameEvent.RunnerCleared(i, true, 3), GameEvent.BackgammonWon(1, 1))) {
+                val (n2, s4) = Rewards.onEvent(p, e, d); p = n2; done += s4.missions; chests += s4.chests
+            }
         }
         assertEquals(Rewards.missionsFor(day).map { it.id }.toSet(), done.toSet())
         assertEquals(3, done.size) // each paid exactly once
         assertTrue("missions_day" in p.rewards.achievements)
-        assertEquals(1 + 12 / Rewards.WINS_PER_CHEST, chests) // bonus chest + one per 5 wins
+        assertEquals(1 + 24 / Rewards.WINS_PER_CHEST, chests) // bonus chest + one per 5 wins
         assertEquals(chests, p.rewards.chests)
         assertTrue(Rewards.missionProgress(p.rewards, d).all { (m, v) -> v == m.target })
         assertTrue(Rewards.missionProgress(p.rewards, d.plusDays(1)).all { (_, v) -> v == 0 }) // new day

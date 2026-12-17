@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -344,8 +345,10 @@ class ConsoleFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun openConsoleAndMove() {
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Console").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Console").performScrollTo().performClick()
+        // The Console card sits below the fold now: scroll the Home list to it first.
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("Arcade").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Console"))
+        compose.onNodeWithText("Console").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Keys").fetchSemanticsNodes().isNotEmpty() }
         captureScreenRoboImage("$OUT/25_flow_console.png")
         compose.onNodeWithText("Keys").performClick()

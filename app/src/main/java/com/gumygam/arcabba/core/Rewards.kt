@@ -27,6 +27,11 @@ sealed interface GameEvent {
     data class ConsoleCleared(val stars: Int, val firstTime: Boolean) : GameEvent
     /** [tier]: 0 mini .. 7 diagonal (SudokuTier ordinal). */
     data class SudokuSolved(val stars: Int, val firstTime: Boolean, val daily: Boolean, val tier: Int) : GameEvent
+    /** A finished dive that brought fish home. */
+    data class DiveDone(val fish: Int, val pearls: Int, val newSpecies: Int) : GameEvent
+    data class RunnerCleared(val level: Int, val firstTime: Boolean, val gems: Int) : GameEvent
+    /** [difficulty]: 0 easy, 1 medium, 2 hard, -1 a friend on the same phone. [points]: 1 win, 2 gammon, 3 backgammon. */
+    data class BackgammonWon(val difficulty: Int, val points: Int) : GameEvent
 }
 
 data class Mission(val id: String, val target: Int, val reward: Int = Rewards.MISSION_REWARD)
@@ -63,6 +68,7 @@ object Rewards {
         Mission("solve2", 2), Mission("star3", 1), Mission("daily", 1),
         Mission("console3", 3), Mission("console_star3", 1), Mission("stars6", 6),
         Mission("sudoku1", 1), Mission("sudoku_clean", 1),
+        Mission("dive1", 1), Mission("fish8", 8), Mission("runner1", 1), Mission("bg1", 1),
     )
 
     val ACHIEVEMENTS = listOf(
@@ -74,13 +80,20 @@ object Rewards {
         Achievement("missions_day"), Achievement("spinner"),
         Achievement("sudoku_first"), Achievement("sudoku_25"), Achievement("sudoku_100"), Achievement("sudoku_expert"),
         Achievement("sudoku_master"), Achievement("sudoku_daily_7"), Achievement("sudoku_all_packs"),
+        Achievement("dive_first"), Achievement("fish_25"), Achievement("book_half"), Achievement("book_full"),
+        Achievement("deep_120"), Achievement("gear_max"),
+        Achievement("runner_first"), Achievement("runner_half"), Achievement("runner_all"), Achievement("runner_gems"),
+        Achievement("bg_first"), Achievement("bg_10"), Achievement("bg_hard"), Achievement("bg_gammon"),
+        Achievement("collector"), Achievement("gift_7"),
         Achievement("lucky", secret = true), Achievement("konami", secret = true), Achievement("comeback", secret = true),
         Achievement("sudoku_flawless", secret = true),
+        Achievement("abba_poke", secret = true), Achievement("golden_fish", secret = true),
+        Achievement("boxcars", secret = true), Achievement("persistent", secret = true),
     )
 
     /** Extra first-solve coins by Sudoku tier (mini, beginner, easy, medium, hard, expert, master, diagonal). */
     private val SUDOKU_TIER_BONUS = listOf(0, 0, 2, 5, 9, 14, 20, 10)
-    private val SECRET_IDS = setOf("konami")
+    private val SECRET_IDS = setOf("konami", "abba_poke", "golden_fish", "boxcars")
     private val SUDOKU_PACKS = listOf("mini", "beginner", "easy", "medium", "hard", "expert", "master", "diagonal")
 
     // ---- levels: level L starts at 40 * (L-1)^2 XP
@@ -103,6 +116,9 @@ object Rewards {
         is GameEvent.ConsoleCleared -> if (e.firstTime) 5 + 3 * e.stars else 1
         is GameEvent.SudokuSolved ->
             if (e.firstTime) 8 + 4 * e.stars + SUDOKU_TIER_BONUS.getOrElse(e.tier) { 0 } + (if (e.daily) 15 else 0) else 1
+        is GameEvent.DiveDone -> 3 + minOf(30, e.pearls / 8) + 5 * e.newSpecies
+        is GameEvent.RunnerCleared -> if (e.firstTime) 15 + 3 * e.level + 2 * e.gems else 2
+        is GameEvent.BackgammonWon -> if (e.difficulty < 0) 2 else 10 + 8 * e.difficulty + 6 * (e.points - 1)
     }
 
     private fun missionGain(id: String, e: GameEvent): Int = when (id) {
@@ -111,7 +127,11 @@ object Rewards {
         "daily" -> if (e is GameEvent.PuzzleSolved && e.daily) 1 else 0
         "console3" -> if (e is GameEvent.ConsoleCleared) 1 else 0
         "console_star3" -> if (e is GameEvent.ConsoleCleared && e.stars == 3) 1 else 0
-        "stars6" -> when (e) { is GameEvent.PuzzleSolved -> e.stars; is GameEvent.ConsoleCleared -> e.stars; is GameEvent.SudokuSolved -> e.stars }
+        "stars6" -> when (e) { is GameEvent.PuzzleSolved -> e.stars; is GameEvent.ConsoleCleared -> e.stars; is GameEvent.SudokuSolved -> e.stars; else -> 0 }
+        "dive1" -> if (e is GameEvent.DiveDone) 1 else 0
+        "fish8" -> if (e is GameEvent.DiveDone) e.fish else 0
+        "runner1" -> if (e is GameEvent.RunnerCleared) 1 else 0
+        "bg1" -> if (e is GameEvent.BackgammonWon) 1 else 0
         "sudoku1" -> if (e is GameEvent.SudokuSolved) 1 else 0
         "sudoku_clean" -> if (e is GameEvent.SudokuSolved && e.stars == 3) 1 else 0
         else -> 0
@@ -136,6 +156,18 @@ object Rewards {
         on("sudoku_master", p.sudoku.keys.any { it.startsWith("master:") })
         on("sudoku_daily_7", p.sudokuDaily.size >= 7)
         on("sudoku_all_packs", SUDOKU_PACKS.all { pack -> p.sudoku.keys.any { it.startsWith("$pack:") } })
+        val a = p.arcade
+        val book = a.fishBook.keys.count { it != "golden" }
+        on("dive_first", a.dives >= 1); on("fish_25", a.fishTotal >= 25)
+        on("book_half", book >= 6); on("book_full", book >= 12)
+        on("deep_120", a.diveBestDepth >= 120); on("gear_max", a.gear.values.any { it >= com.gumygam.arcabba.core.arcade.DiveGear.MAX })
+        on("runner_first", a.runnerCleared >= 1); on("runner_half", a.runnerCleared >= 4)
+        on("runner_all", a.runnerCleared >= com.gumygam.arcabba.core.arcade.RunnerLevels.COUNT)
+        on("runner_gems", a.gemsTotal >= 3 * com.gumygam.arcabba.core.arcade.RunnerLevels.COUNT)
+        on("bg_first", a.bgWins.values.sum() >= 1); on("bg_10", a.bgWinsVsComputer >= 10)
+        on("bg_hard", (a.bgWins["hard"] ?: 0) >= 1); on("bg_gammon", a.bgGammons >= 1)
+        on("collector", a.owned.size >= 6); on("gift_7", a.giftCount >= 7)
+        on("persistent", a.runnerDeaths >= 50); on("golden_fish", "golden" in a.fishBook)
         return out
     }
 
@@ -207,6 +239,23 @@ object Rewards {
         val r = p.rewards.copy(chests = p.rewards.chests - 1, coins = p.rewards.coins + prize)
         val (np, sum) = settle(p, p.rewards, r, emptySet(), emptyList(), 0)
         return Triple(np, prize, sum)
+    }
+
+    /** Re-check achievements after a change that is not a win (a purchase, an upgrade, a lost run). */
+    fun refresh(p: Progress): Pair<Progress, RewardSummary> = settle(p, p.rewards, p.rewards, emptySet(), emptyList(), 0)
+
+    /** Take today's gift: coins, and a chest with every 7th. Null when already taken today. */
+    fun claimGift(p: Progress, today: LocalDate): Triple<Progress, Int, RewardSummary>? {
+        val day = today.toEpochDay()
+        val a = p.arcade
+        if (!com.gumygam.arcabba.core.arcade.Arcade.giftReady(a, day)) return null
+        val gifts = com.gumygam.arcabba.core.arcade.Arcade.GIFTS
+        val idx = a.giftCount % gifts.size
+        val chest = if (idx == gifts.size - 1) 1 else 0
+        val r = p.rewards.copy(coins = p.rewards.coins + gifts[idx], chests = p.rewards.chests + chest)
+        val np = p.copy(arcade = a.copy(giftDay = day, giftCount = a.giftCount + 1))
+        val (out, sum) = settle(np, p.rewards, r, emptySet(), emptyList(), chest)
+        return Triple(out, gifts[idx], sum)
     }
 
     /** Secrets found in the UI (only ids in the allow-list). Null when already unlocked. */

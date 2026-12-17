@@ -116,11 +116,27 @@ fun AppNav(vm: AppViewModel) {
                 onSettings = { nav.navigate("settings") },
                 onConsole = { nav.navigate("console") },
                 onSudoku = { nav.navigate("sudoku") },
+                onArcade = { nav.navigate("arcade") },
+                onPoke = { vm.unlockSecret("abba_poke") != null },
                 onRewards = { nav.navigate("rewards") },
                 onStats = { nav.navigate("stats") },
             )
         }
         composable("stats") { StatsRoute(vm, nav) }
+        composable("arcade") { com.gumygam.arcabba.ui.arcade.ArcadeHubRoute(vm, nav) }
+        composable("collection") { com.gumygam.arcabba.ui.arcade.CollectionRoute(vm, nav) }
+        composable("dive") { com.gumygam.arcabba.ui.arcade.DiveHubRoute(vm, nav) }
+        composable("dive/play") { com.gumygam.arcabba.ui.arcade.DivePlayRoute(vm, nav) }
+        composable("runner") { com.gumygam.arcabba.ui.arcade.RunnerSelectRoute(vm, nav) }
+        composable("runner/{level}", arguments = listOf(navArgument("level") { type = NavType.IntType })) { entry ->
+            val i = entry.arguments!!.getInt("level")
+            if (i in 0 until com.gumygam.arcabba.core.arcade.RunnerLevels.COUNT) com.gumygam.arcabba.ui.arcade.RunnerPlayRoute(vm, nav, i)
+        }
+        composable("backgammon") { com.gumygam.arcabba.ui.arcade.BackgammonMenuRoute(vm, nav) }
+        composable("backgammon/{mode}", arguments = listOf(navArgument("mode") { type = NavType.StringType })) { entry ->
+            val mode = entry.arguments!!.getString("mode")!!
+            if (mode in setOf("easy", "medium", "hard", "friend")) com.gumygam.arcabba.ui.arcade.BackgammonPlayRoute(vm, nav, mode)
+        }
         composable("sudoku") { com.gumygam.arcabba.ui.sudoku.SudokuHubRoute(vm, nav) }
         composable("sudoku/pack/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = entry.arguments!!.getString("id")!!
@@ -363,6 +379,9 @@ private fun RewardsRoute(vm: AppViewModel, nav: NavHostController) {
     val progress by vm.progress.collectAsStateWithLifecycle()
     var spinResult by remember { mutableStateOf<SpinResult?>(null) }
     var chestPrize by remember { mutableStateOf<Int?>(null) }
+    var chestTick by remember { mutableStateOf(0) }
+    var giftPrize by remember { mutableStateOf<Int?>(null) }
+    val giftDay = vm.today().toEpochDay()
     var notes by remember { mutableStateOf(emptyList<String>()) }
     val r = progress.rewards
     val today = vm.today()
@@ -381,17 +400,23 @@ private fun RewardsRoute(vm: AppViewModel, nav: NavHostController) {
             missions = Rewards.missionProgress(r, today).map { (m, v) -> MissionView(m.id, v, m.target, m.reward) },
             achievements = Rewards.ACHIEVEMENTS.map { AchievementView(it.id, it.id in r.achievements, it.secret) },
             notes = notes,
+            chestTick = chestTick,
+            giftIndex = com.gumygam.arcabba.core.arcade.Arcade.giftIndex(progress.arcade, giftDay),
+            giftReady = com.gumygam.arcabba.core.arcade.Arcade.giftReady(progress.arcade, giftDay),
+            giftPrize = giftPrize,
         ),
         onSpin = {
             vm.spin()?.let { (res, sum) ->
                 spinResult = res; notes = s.rewardLines(sum)
-                vm.feedback.play(if (res.prize >= 50) Cue.SOLVED else Cue.CORRECT, view)
+                vm.feedback.play(Cue.WHOOSH, view)
             }
         },
         onOpenChest = {
-            vm.openChest()?.let { (prize, sum) -> chestPrize = prize; notes = s.rewardLines(sum); vm.feedback.play(Cue.UNLOCK, view) }
+            vm.openChest()?.let { (prize, sum) -> chestPrize = prize; chestTick++; notes = s.rewardLines(sum); vm.feedback.play(Cue.UNLOCK, view) }
         },
         onBack = { nav.popBackStack() },
+        onGift = { vm.claimGift()?.let { (prize, sum) -> giftPrize = prize; notes = s.rewardLines(sum); vm.feedback.play(Cue.UNLOCK, view) } },
+        onCue = { vm.feedback.play(it, view) },
     )
 }
 

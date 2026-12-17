@@ -241,6 +241,66 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return sum
     }
 
+    // ---- Arcade
+
+    /** Bank a dive. Returns the rewards and the species that are new in the fish book. */
+    fun finishDive(r: com.gumygam.arcabba.core.arcade.DiveResult): Pair<RewardSummary, List<String>> {
+        val p = _progress.value
+        val a = p.arcade
+        val today = today()
+        val fresh = r.fish.distinct().filter { it !in a.fishBook }
+        val book = a.fishBook.toMutableMap().also { m -> r.fish.forEach { m[it] = (m[it] ?: 0) + 1 } }
+        var next = p.copy(arcade = a.copy(pearls = a.pearls + r.pearls, fishBook = book, dives = a.dives + 1, diveBestDepth = maxOf(a.diveBestDepth, r.maxDepth)))
+        val (np, sum) = if (r.fish.isNotEmpty()) {
+            next = next.withDailySolved(today)
+            Rewards.onEvent(next, GameEvent.DiveDone(r.fish.size, r.pearls, fresh.count { it != "golden" }), today)
+        } else Rewards.refresh(next)
+        commit(np)
+        return sum to fresh
+    }
+
+    /** A crash in Beat Hop: remember the best distance and count it. */
+    fun runnerCrash(level: Int, percent: Int): RewardSummary {
+        val p = _progress.value
+        val a = p.arcade
+        val (np, sum) = Rewards.refresh(p.copy(arcade = a.copy(
+            runnerBest = a.runnerBest + (level to maxOf(a.runnerBest[level] ?: 0, percent.coerceIn(0, 99))), runnerDeaths = a.runnerDeaths + 1)))
+        commit(np)
+        return sum
+    }
+
+    fun runnerWin(level: Int, gems: Int): RewardSummary {
+        val p = _progress.value
+        val a = p.arcade
+        val today = today()
+        val first = (a.runnerBest[level] ?: 0) < 100
+        val mask = (a.runnerGems[level] ?: 0) or (gems and 7)
+        val next = p.copy(arcade = a.copy(runnerBest = a.runnerBest + (level to 100), runnerGems = a.runnerGems + (level to mask))).withDailySolved(today)
+        val (np, sum) = Rewards.onEvent(next, GameEvent.RunnerCleared(level, first, Integer.bitCount(gems and 7)), today)
+        commit(np)
+        return sum
+    }
+
+    /** [mode]: easy, medium, hard or friend. [won]: the bottom player won. */
+    fun finishBackgammon(mode: String, won: Boolean, points: Int): RewardSummary {
+        val p = _progress.value
+        val a = p.arcade
+        val today = today()
+        val vsComputer = mode != "friend"
+        var na = a.copy(bgGames = a.bgGames + 1)
+        if (won) na = na.copy(bgWins = na.bgWins + (mode to (na.bgWins[mode] ?: 0) + 1), bgGammons = na.bgGammons + (if (vsComputer && points >= 2) 1 else 0))
+        val next = p.copy(arcade = na)
+        val (np, sum) = if (won) Rewards.onEvent(next.withDailySolved(today), GameEvent.BackgammonWon(listOf("easy", "medium", "hard").indexOf(mode), points), today)
+        else Rewards.refresh(next)
+        commit(np)
+        return sum
+    }
+
+    fun buyCosmetic(id: String): RewardSummary? = com.gumygam.arcabba.core.arcade.Arcade.buy(_progress.value, id)?.let { Rewards.refresh(it) }?.let { (p, sum) -> commit(p); sum }
+    fun equipCosmetic(id: String) { com.gumygam.arcabba.core.arcade.Arcade.equip(_progress.value, id)?.let { commit(it) } }
+    fun upgradeGear(id: String): RewardSummary? = com.gumygam.arcabba.core.arcade.Arcade.upgrade(_progress.value, id)?.let { Rewards.refresh(it) }?.let { (p, sum) -> commit(p); sum }
+    fun claimGift(): Pair<Int, RewardSummary>? = Rewards.claimGift(_progress.value, today())?.let { (p, prize, sum) -> commit(p); prize to sum }
+
     companion object { const val MAX_IMPORT_BYTES = 1_000_000 }
 }
 

@@ -39,8 +39,19 @@ class MainActivity : ComponentActivity() {
             ) {
                 ArcTheme(settings.theme) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        if (ready) AppNav(vm)
-                        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        val fx = androidx.compose.runtime.remember { com.gumygam.arcabba.ui.fx.FxHost() }
+                        val rootView = androidx.compose.ui.platform.LocalView.current
+                        // Every third coin chimes, so a shower of coins does not buzz the phone twenty times.
+                        var coinCount = 0
+                        fx.onCoinArrive = { if (coinCount++ % 3 == 0) vm.feedback.play(com.gumygam.arcabba.feedback.Cue.COIN, rootView) }
+                        CompositionLocalProvider(com.gumygam.arcabba.ui.fx.LocalFx provides fx) {
+                            Box(Modifier.fillMaxSize()) {
+                                com.gumygam.arcabba.ui.fx.Splash(ready) {
+                                    Box(with(com.gumygam.arcabba.ui.fx.FxModifiers) { Modifier.fillMaxSize().shakenBy(fx) }) { AppNav(vm) }
+                                }
+                                com.gumygam.arcabba.ui.fx.FxLayer(fx)
+                            }
+                        }
                     }
                 }
             }
